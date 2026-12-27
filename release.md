@@ -966,7 +966,7 @@ SWAGGER_ENABLED=false
 DB_PASSWORD=
 APP_DB_PASSWORD=
 # Our own secrets, all different. Each: openssl rand -hex 32
-FILE_LINK_SECRET=
+# FILE_LINK_SECRET= only with private files
 INTERNAL_API_TOKEN=
 REVALIDATE_SECRET=
 # From the services. A value with a $ in it stands in single quotes

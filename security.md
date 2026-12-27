@@ -112,7 +112,9 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { SessionService, type SessionUser } from './sessions';
 
-export type Role = 'owner' | 'admin' | 'editor' | 'viewer'; // keep only the ones that the project has
+/** The one list of roles. The CHECK on staff_users has the same words. */
+export const ROLE_VALUES = ['owner', 'admin', 'editor'] as const;
+export type Role = (typeof ROLE_VALUES)[number];
 export const PUBLIC = 'access:public';
 export const ROLES = 'access:roles';
 
@@ -220,18 +222,22 @@ async cancelMine(id: string, user: Me) {
   the entity: password hash, 2FA secret, token hash.
 - **Nobody changes their own role**, disables themselves, or deletes the last admin. Lock the admin rows while checking the last one, or
   two requests at once remove both.
-- **An editor who can change an admin's email can become that admin.** Only admins touch staff accounts.
+- **An editor who can change an admin's email can become that admin.** Only an owner changes staff accounts.
 
-| Action | Admin | Editor | Viewer | Nobody |
+| Action | Owner | Admin | Editor | Nobody |
 |---|---|---|---|---|
 | Read public content | yes | yes | yes | yes |
 | Read hidden content, media | yes | yes | yes | no |
-| Create and edit content | yes | yes | no | no |
-| Delete content | yes | yes | no | no |
-| Inquiries and bookings (personal data) | yes | yes, if their job needs it | no | no |
-| Export personal data | yes | no | no | no |
-| Settings, redirects, tracking codes | yes | no | no | no |
-| Staff accounts, audit log | yes | no | no | no |
+| Create and edit content | yes | yes | yes | no |
+| Delete content | yes | yes | yes | no |
+| Inquiries and bookings (personal data) | yes | yes | yes, if their job needs it | no |
+| Export personal data | yes | yes | no | no |
+| Settings, redirects, tracking codes | yes | yes | no | no |
+| Read staff accounts, audit log | yes | yes | no | no |
+| Change staff accounts and roles | yes | no | no | no |
+
+**A read-only role:** add `'viewer'` to `ROLE_VALUES` and to the `CHECK` on `staff_users`, name it in `@Roles()` of the reading routes, of `me`,
+`password` and `logout`, and give it a column in the matrix test.
 
 Start with this table and put the project's version in `architecture.md`. `backend.md`, "The permission matrix" has the test that keeps it
 true: it reads every route from the router and calls it as each role, so a route without a line fails. Ownership is not in that test: add
@@ -401,8 +407,7 @@ export class SessionService {
     if (!row) return null;
     // One write per 5 minutes, not one per request.
     if (row.stale) await this.db.query('UPDATE staff_sessions SET last_seen_at = now() WHERE id = $1', [row.sessionId]);
-    const { stale: _, ...user } = row;
-    return user;
+    return { id: row.id, role: row.role, sessionId: row.sessionId, confirmedAt: row.confirmedAt };
   }
 
   /** Logout. */
@@ -432,49 +437,132 @@ export class SessionService {
 ### 3.5 The login route
 
 ```ts
-import { Body, Controller, Get, HttpCode, Ip, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
-import { IsEmail, IsString, MaxLength } from 'class-validator';
-import { Transform } from 'class-transformer';
+import {
+  BadRequestException, Body, Controller, Get, HttpCode, Ip, Post, Req, Res, UnauthorizedException,
+} from '@nestjs/common';
+import { ApiCookieAuth, ApiNoContentResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
-import { CurrentUser, Public, Roles } from './access';
+import { CurrentUser, Public, ROLE_VALUES, Roles, type Role } from './access';
 import { Limits } from './limits';
-import { hashPassword, needsRehash, verifyPassword } from './passwords';
+import { hashPassword, isLeakedPassword, needsRehash, verifyPassword } from './passwords';
 import { cookieOptions, SESSION_COOKIE, SessionService, type SessionUser } from './sessions';
+import { Email } from './fields';
+import { ApiData, ApiErrors, TAGS } from './swagger';
 
 export class LoginDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @MaxLength(128) password!: string;
+  @ApiProperty({ example: 'staff@example.com', maxLength: 254 })
+  @Email()
+  email!: string;
+
+  @ApiProperty({ example: 'three or four words', maxLength: 128 })
+  @MaxLength(128)
+  @IsString()
+  password!: string;
 }
 
+export class ChangePasswordDto {
+  @ApiProperty({ example: 'the old three words', maxLength: 128 })
+  @MaxLength(128)
+  @IsString()
+  currentPassword!: string;
+
+  @ApiProperty({ example: 'some other four words', minLength: 15, maxLength: 128 })
+  @MaxLength(128)
+  @MinLength(15)
+  @IsString()
+  newPassword!: string;
+}
+
+export class LoggedInDto {
+  @ApiProperty({ format: 'uuid', example: '3f0c1d52-6a5b-4c1e-9b7a-2d1f0e8c9a11' })
+  id!: string;
+}
+
+export class MeDto extends LoggedInDto {
+  @ApiProperty({ example: 'Maya Example' }) name!: string;
+  @ApiProperty({ enum: ROLE_VALUES, enumName: 'Role' }) role!: Role;
+}
+
+@ApiTags(TAGS.auth)
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly db: DataSource, private readonly limits: Limits, private readonly sessions: SessionService) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly limits: Limits,
+    private readonly sessions: SessionService,
+  ) {}
 
-  @Public() @Post('login') @HttpCode(200)
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Log in', description: 'Sets the session cookie.' })
+  @ApiData(LoggedInDto, { message: true })
+  @ApiErrors(400, 401, 429)
   async login(@Body() dto: LoginDto, @Ip() ip: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.limits.login(dto.email, ip);
-    const [user] = await this.db.query('SELECT id, password_hash, is_active FROM staff_users WHERE email = $1', [dto.email]);
-    const ok = await verifyPassword(dto.password, user?.password_hash);
-    if (!ok || !user.is_active) throw new UnauthorizedException('Wrong email or password');
+    const [user] = await this.db.query<{ id: string; password_hash: string | null; is_active: boolean }[]>(
+      'SELECT id, password_hash, is_active FROM staff_users WHERE email = $1',
+      [dto.email],
+    );
+    const ok = await verifyPassword(dto.password, user?.password_hash ?? undefined);
+    if (!ok || !user?.is_active || !user.password_hash) throw new UnauthorizedException('Wrong email or password');
 
     await this.limits.loginWorked(dto.email, ip);
     if (needsRehash(user.password_hash)) {
-      await this.db.query('UPDATE staff_users SET password_hash = $2 WHERE id = $1', [user.id, await hashPassword(dto.password)]);
+      await this.db.query('UPDATE staff_users SET password_hash = $2 WHERE id = $1', [
+        user.id,
+        await hashPassword(dto.password),
+      ]);
     }
     const token = await this.sessions.create(user.id, ip, req.headers['user-agent']);
     res.cookie(SESSION_COOKIE, token, cookieOptions); // no Expires: the server decides when it ends
     return { message: 'Logged in', data: { id: user.id } }; // the CMS sees whether another person came back
   }
 
-  @Roles('admin', 'editor', 'viewer') @Get('me')
+  @Roles('admin', 'editor')
+  @Get('me')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Show who is logged in' })
+  @ApiData(MeDto)
+  @ApiErrors(401)
   async me(@CurrentUser() user: SessionUser) {
-    const [data] = await this.db.query('SELECT id, name, role FROM staff_users WHERE id = $1', [user.id]);
+    const [data] = await this.db.query<MeDto[]>('SELECT id, name, role FROM staff_users WHERE id = $1', [user.id]);
     return { data };
   }
 
-  @Roles('admin', 'editor', 'viewer') @Post('logout') @HttpCode(204)
+  @Roles('admin', 'editor')
+  @Post('password')
+  @HttpCode(200)
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Change my password', description: 'Logs out every other session of this person.' })
+  @ApiData(LoggedInDto, { message: true })
+  @ApiErrors(400, 401, 429)
+  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: SessionUser) {
+    await this.limits.hit('password', user.id, 5, 15 * 60);
+    const [row] = await this.db.query<{ password_hash: string }[]>(
+      'SELECT password_hash FROM staff_users WHERE id = $1',
+      [user.id],
+    );
+    // 400 and not 401: a 401 means "log in again"
+    if (!(await verifyPassword(dto.currentPassword, row?.password_hash)))
+      throw new BadRequestException('The current password is not right');
+    if (await isLeakedPassword(dto.newPassword))
+      throw new BadRequestException('This password is in a known leak. Choose another one');
+    const hash = await hashPassword(dto.newPassword);
+    await this.db.query('UPDATE staff_users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
+    await this.sessions.endAll(user.id, user.sessionId);
+    return { message: 'Password changed', data: { id: user.id } };
+  }
+
+  @Roles('admin', 'editor')
+  @Post('logout')
+  @HttpCode(204)
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Log out' })
+  @ApiNoContentResponse()
+  @ApiErrors(401)
   async logout(@CurrentUser() user: SessionUser, @Res({ passthrough: true }) res: Response) {
     await this.sessions.end(user.sessionId);
     res.clearCookie(SESSION_COOKIE, cookieOptions);
@@ -485,6 +573,8 @@ export class AuthController {
 - The answer is the same in text, status and time for: unknown email, wrong password, disabled account. After a **correct** password you
   may say "this account has no access".
 - The token is only in the cookie, never in the JSON.
+- **Changing the own password** is `POST /auth/password`: the current one is asked for, 5 tries in 15 minutes, and every other session ends.
+  The wrong current password was tried and is a 400. The way through to a changed password was not run yet: try it once.
 - `type="email"` and lowercase before the lookup, or one person has two accounts.
 
 ### 3.6 Guessing, without letting strangers lock people out
@@ -515,7 +605,7 @@ export class Limits {
 
   /** Counts one hit in a single statement, so parallel requests cannot slip past. Works with several servers. */
   async hit(name: string, who: string, max: number, seconds: number): Promise<void> {
-    const [row] = await this.db.query(
+    const [row] = await this.db.query<[{ hits: number; wait: number }]>(
       `INSERT INTO rate_hits AS r (key, hits, reset_at) VALUES ($1, 1, now() + make_interval(secs => $2))
        ON CONFLICT (key) DO UPDATE SET
          hits     = CASE WHEN r.reset_at <= now() THEN 1 ELSE r.hits + 1 END,
@@ -749,6 +839,30 @@ export async function rotate(db: DataSource, token: string): Promise<{ userId: s
 
 - The first admin comes from a seed that reads env variables, runs once, and makes an **invite link**. If there is a start password, it
   must be changed at the first login, and is removed from the env after that.
+- The smallest seed, for a project that sends no email yet. The password comes from the environment, once. As soon as there is email, make
+  the invite link with `EmailTokens` instead:
+
+```ts
+// database/seeds/owner.ts   OWNER_EMAIL=… OWNER_NAME=… OWNER_PASSWORD=… node dist/database/seeds/owner.js
+import { hashPassword } from '../../common/passwords';
+import db from '../data-source'; // backend.md, "Migrations"
+
+async function main() {
+  const email = (process.env.OWNER_EMAIL ?? '').trim().toLowerCase();
+  const password = process.env.OWNER_PASSWORD ?? '';
+  if (!email.includes('@') || password.length < 15) throw new Error('Set OWNER_EMAIL, and OWNER_PASSWORD with at least 15 characters');
+  await db.initialize();
+  const added = await db.query<{ id: string }[]>(
+    `INSERT INTO staff_users (name, email, role, password_hash) VALUES ($1, $2, 'owner', $3) ON CONFLICT DO NOTHING RETURNING id`,
+    [process.env.OWNER_NAME ?? '', email, await hashPassword(password)],
+  );
+  console.warn(added.length ? 'Owner created. Remove OWNER_PASSWORD now' : 'This person exists already. Nothing changed');
+  await db.destroy();
+}
+void main();
+```
+
+- The person changes that password right after the first login (`POST /auth/password`, 3.5). The code does not force it.
 - No default account, no `admin/admin`, no test account outside local. The seed refuses to make test users when `NODE_ENV=production`.
 - One account per person. Shared accounts make the audit log worthless and never lose access when somebody leaves.
 - When somebody leaves: disable the account the same day, plus GitHub, hosting, DNS, mail, analytics, payment provider.
@@ -1259,7 +1373,7 @@ input: it gets the same rules as a form. Never turn off the certificate check (`
 | Type | From the bytes, against a short list for this field. The name and the browser's type are only claims |
 | Name | Ours: random, with the extension that belongs to the type we found. The old name is text: cleaned, at most 255 characters, only for display |
 | Pixels | At most 50 megapixels, and no side over 12,000. A PNG of 190 kB can unpack to 500 MB |
-| At the same time | Two images at once, 20 waiting, then 503. Large files are streamed to disk or storage, not held in memory |
+| At the same time | Two images at once, 20 waiting, then 503: `Turns` in `backend.md`, "What makes Node slow or stops it". Large files are streamed to disk or storage, not held in memory |
 | Total | A limit per account or form, and a warning when the disk is 80 % full. A full disk stops the database |
 
 - **Pictures are always rebuilt** (sharp to WebP). That removes hidden scripts, broken parts and the GPS position of the phone.
@@ -1333,6 +1447,7 @@ export function checkFile(id: string, until: string, sig: string, secret: string
 
 ```ts
 import type { ExecutionContext } from '@nestjs/common';
+import type { Request } from 'express';
 import { minutes, type ThrottlerModuleOptions } from '@nestjs/throttler';
 import { sameBytes } from './signed';
 
@@ -1344,7 +1459,7 @@ export const throttle = (internalToken: string): ThrottlerModuleOptions => ({
   generateKey: (_ctx, tracker, name) => `${name}:${tracker}`,
   // Our own site reads for all visitors from one address: INTERNAL_API_TOKEN. Reads only: a leaked token must not open the forms.
   skipIf: (ctx: ExecutionContext) => {
-    const req = ctx.switchToHttp().getRequest();
+    const req = ctx.switchToHttp().getRequest<Request>();
     const given = req.headers['x-internal-token'];
     if (internalToken.length < 32) return false; // not set: nobody may skip, or an empty header would
     return req.method === 'GET' && typeof given === 'string' && sameBytes(Buffer.from(given), Buffer.from(internalToken));
@@ -1474,7 +1589,7 @@ live.
 ```ts
 const PLACEHOLDER = /secret|change|example|default|password/i;
 
-/** First line of bootstrap(): checkSecrets(process.env, ['FILE_LINK_SECRET', 'INTERNAL_API_TOKEN']). Names only, never the value. */
+/** First line of bootstrap(): checkSecrets(process.env, ['INTERNAL_API_TOKEN']), and FILE_LINK_SECRET with private files. Names only, never the value. */
 export function checkSecrets(env: Record<string, string | undefined>, names: string[]): void {
   const weak = names.filter((name) => {
     const value = env[name] ?? '';
@@ -1986,7 +2101,7 @@ Prepare it now, in `overview.md`: who decides, who has access to hosting, DNS an
 
 ## 21. Prove it
 
-A rule counts after you have seen it refuse. Run this against the **local** API, with two local test accounts, and change the addresses to
+A rule counts after you have seen it refuse. Run this against the **local** API, with two local test accounts (`other@example.com` and `editor@example.com`, both editors), and change the addresses to
 the routes you built. `LOCAL_TEST_PASSWORD` is their password and `OTHERS_ID` the id of a record that belongs to somebody else.
 
 ```bash
@@ -1995,16 +2110,16 @@ TMP=$(mktemp -d)                                    # cookies stay out of the pr
 try() { printf '%-34s expected %s, got ' "$1" "$2"; curl -s -o /dev/null -w '%{http_code}\n' "${@:3}"; }
 login() { curl -s -o /dev/null -c "$TMP/$1" -H "Origin: $CMS" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$1@example.com\",\"password\":\"$LOCAL_TEST_PASSWORD\"}" "$API/auth/login"; }
-login viewer; login editor
+login other; login editor
 
 try 'no login'                 401 "$API/bookings/$OTHERS_ID"
-try 'record of somebody else'  404 -b "$TMP/viewer" "$API/bookings/$OTHERS_ID"
-try 'role too low'             403 -b "$TMP/viewer" -H "Origin: $CMS" -X DELETE "$API/bookings/$OTHERS_ID"
+try 'record of somebody else'  404 -b "$TMP/other" "$API/bookings/$OTHERS_ID"
+try 'role too low'             403 -b "$TMP/other" "$API/bookings/export"    # a route for admins only
 try 'another site'             403 -b "$TMP/editor" -H 'Origin: https://evil.test' -X DELETE "$API/bookings/$OTHERS_ID"
 try 'no Origin'                403 -b "$TMP/editor" -X DELETE "$API/bookings/$OTHERS_ID"
 try 'extra field'              400 -H "Origin: $CMS" -H 'Content-Type: application/json' \
   -d '{"email":"a@example.com","password":"x","role":"admin"}' "$API/auth/login"
-try 'id that is no uuid'       400 -b "$TMP/viewer" "$API/bookings/1%27%20OR%201=1"
+try 'id that is no uuid'       400 -b "$TMP/other" "$API/bookings/1%27%20OR%201=1"
 try 'sort by a hidden name'    400 "$API/tours/public?sort=constructor"
 head -c 3000000 /dev/zero | tr '\0' a > "$TMP/big"
 try 'body too large'           413 -H "Origin: $CMS" -H 'Content-Type: application/json' --data-binary "@$TMP/big" "$API/auth/login"

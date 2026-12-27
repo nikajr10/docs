@@ -1226,6 +1226,7 @@ The answer is the upload: id, src, width, height, size. The form then sends only
 - An older project without originals opens the finished file as the original, once.
 
 ```ts
+import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 
 const LIMITS = { original: { side: 4000, quality: 90 }, file: { side: 2560, quality: 82 } };
@@ -1235,13 +1236,17 @@ export async function processImage(buffer: Buffer, role: keyof typeof LIMITS) {
   const jpg = buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
   const png = buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const webp = buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WEBP';
-  if (!jpg && !png && !webp) throw new Error('Use a JPG, PNG or WebP picture.'); // BadRequestException in the app
+  if (!jpg && !png && !webp) throw new BadRequestException('Use a JPG, PNG or WebP picture.');
   const { side, quality } = LIMITS[role];
-  return sharp(buffer, { limitInputPixels: 50_000_000 })
-    .autoOrient() // or phone photos lie on their side
-    .resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality, alphaQuality: 100 })
-    .toBuffer({ resolveWithObject: true });
+  try {
+    return await sharp(buffer, { limitInputPixels: 50_000_000 })
+      .autoOrient() // or phone photos lie on their side
+      .resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality, alphaQuality: 100 })
+      .toBuffer({ resolveWithObject: true });
+  } catch {
+    throw new BadRequestException('This picture is damaged or has more than 50 megapixels.'); // else it would be a 500
+  }
 }
 ```
 
@@ -5746,9 +5751,8 @@ export async function unread(db: EntityManager) {
 ```ts
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
+import type { Role } from './access'; // the one list of roles, ROLE_VALUES, is there
 
-export const ROLES = ['owner', 'admin', 'editor'] as const;
-export type Role = (typeof ROLES)[number];
 type Me = { id: string; role: Role };
 
 const log = (db: EntityManager, me: Me, action: string, id: string, fields: string[] = []) =>

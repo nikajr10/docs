@@ -28,7 +28,8 @@ git clone --depth 1 https://github.com/nikajr10/docs.git docs && rm -rf docs/.gi
 
 1. **Check the place.** The project root is the folder that holds this one. If this folder has its own `.git`, stop and tell the owner: it
    is the template itself, or a clone whose `.git` must go. Do not delete it yourself.
-2. **Branch:** follow `index.md` section 3.
+2. **Branch:** follow `index.md` section 3. **An empty repository:** do steps 3 to 6 on `main`, so that `main` exists, then `git switch -c njr`.
+   Everything after that first commit happens on `njr`.
 3. **Make every tool load the rules.** In the project root, using this folder's real name:
 
    `CLAUDE.md` (these lines load the files into every session, and for most subagents):

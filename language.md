@@ -41,7 +41,8 @@ This is what the owner uses most, not an order of priority. A project can be in 
 
 1. **Existing project:** its own stack, also if it is not in this list.
 2. **New project, stack named in the brief:** that one.
-3. **New project, nothing named:** choose the best fit from the table, and get the owner's yes before building.
+3. **New project, nothing named:** take the default from the table, without waiting, and name it in your reply. **Ask only** before you
+   leave the table, or for something that costs money.
 4. **A stack that is not here:** apply section 2, then that language's own conventions and standard tools.
 
 ## 2. Shared standards
@@ -126,8 +127,10 @@ project/
 ```yaml
 packages: [backend, cms, frontend, packages/*]
 minimumReleaseAge: 10080   # 7 days, in minutes. Most poisoned releases are found sooner
-allowBuilds:               # only these may run install scripts. Decide each one by name
+allowBuilds:               # only these may run install scripts. Decide each one by name: pnpm 11 reports an error for one that is missing here
   '@nestjs/core': false
+  '@scarf/scarf': false    # usage statistics, comes with Swagger UI
+  argon2: false
   esbuild: false
   sharp: false
 ```
@@ -154,6 +157,26 @@ allowBuilds:               # only these may run install scripts. Decide each one
 
 - `noUncheckedIndexedAccess`: `list[0]` may be `undefined`, and the compiler says so. This finds real bugs.
 - NestJS adds `experimentalDecorators`, `emitDecoratorMetadata` and `"strictPropertyInitialization": false` (for entities and DTOs).
+- The API as CommonJS, as the printed code expects: imports without a file ending, `__dirname`, and **no** `"type": "module"` in its
+  `package.json`. Nest 12 itself is ES modules, and Node 24 loads them from CommonJS. `backend/tsconfig.json`:
+
+  ```json
+  {
+    "extends": "../tsconfig.base.json",
+    "compilerOptions": {
+      "target": "ES2023", "module": "nodenext", "rootDir": ".", "noEmit": true, "types": ["node"], "esModuleInterop": true,
+      "experimentalDecorators": true, "emitDecoratorMetadata": true, "strictPropertyInitialization": false
+    },
+    "include": ["src", "test"]
+  }
+  ```
+
+  `backend/tsconfig.build.json`, so that `src/main.ts` becomes `dist/main.js`:
+
+  ```json
+  { "extends": "./tsconfig.json", "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false }, "include": ["src"] }
+  ```
+
 - An old project becomes strict folder by folder, not in one commit.
 - `any` is forbidden. What comes from outside is `unknown` until it is checked.
 
@@ -185,11 +208,32 @@ export default tseslint.config(
   },
   { files: ['frontend/**', 'cms/**'], rules: { 'no-restricted-imports': ['error', { patterns: ['**/backend/**', '@/features/*/*/**'] }] } },
   { files: ['**/*.spec.ts', '**/scripts/**', '**/seeds/**', '**/migrations/**'], rules: { 'no-await-in-loop': 'off', 'no-console': 'off' } },
+  {
+    // The body of an answer is `any` in a test, and node:test waits for describe and it by itself.
+    files: ['**/test/**', '**/*.spec.ts'],
+    rules: {
+      'no-await-in-loop': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['describe', 'it', 'before', 'after', 'beforeEach'] }] },
+      ],
+    },
+  },
 );
 ```
 
 - It found the query in a loop by itself: `no-await-in-loop`. Where a loop is right (batches one after the other), disable the one line and
   say why.
+- **`db.query()` gives `any`, and the `no-unsafe-*` rules refuse that.** Name the rows: `db.query<{ id: string }[]>('SELECT id …')`, and
+  `db.query<[{ id: string }[], number]>('UPDATE … RETURNING id')`. Some printed blocks of `backend.md`, `security.md` and `cms.md` still have
+  the short form: add the type when you copy them, and never switch the rule off for the app. A loop that is meant to wait
+  (retries, batches) gets `// eslint-disable-next-line no-await-in-loop -- <why>`.
 - React apps add `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`.
 - Oxlint comes with new Nest 12 projects. It is much faster. Keep it if `no-floating-promises` runs with it, else ESLint.
 - **Prettier** formats: `{ "singleQuote": true, "printWidth": 120 }`. Nobody discusses format, and a format change is its own commit.
@@ -239,7 +283,7 @@ export default tseslint.config(
 | `SITE_INTERNAL_URL` | API | The short way to the site, for "refresh this page" |
 | `INTERNAL_API_TOKEN` | API and site | The same value on both sides. **The API does not start without it.** The site needs it during the build too |
 | `REVALIDATE_SECRET` | API and site | The same value on both sides |
-| `FILE_LINK_SECRET` | API | Signs download links. Required. There is no `SESSION_SECRET`: the cookie holds a random token |
+| `FILE_LINK_SECRET` | API | Signs links to private files. Required only when the project has them. There is no `SESSION_SECRET`: the cookie holds a random token |
 | `BUSINESS_TIME_ZONE` | API | Required, such as `Asia/Kathmandu` |
 | `FIELD_KEYS` | API | Only with encrypted columns |
 | `VITE_API_URL`, `VITE_SITE_URL` | CMS | Public, fixed at build time |
@@ -317,11 +361,12 @@ backend/
 │   ├── app.module.ts
 │   ├── config/                  # env.ts
 │   ├── common/
-│   │   ├── access/              # AccessGuard, @Public, @Roles, @CurrentUser
-│   │   ├── errors/              # error classes, the one filter
-│   │   ├── lists/               # page and limit DTO, the list query
-│   │   ├── http.ts              # calling other services
-│   │   └── correlation.ts
+│   │   ├── access.ts            # AccessGuard, @Public, @Roles, @CurrentUser. One flat folder: the printed code imports './access'
+│   │   ├── sessions.ts, passwords.ts, limits.ts, csrf.ts, throttle.ts    # security.md
+│   │   ├── all-exceptions.filter.ts, database-answer.ts    # the one filter
+│   │   ├── pagination.ts, day-range.dto.ts, fields.ts      # page and limit DTO, the list query, rules per field
+│   │   ├── outside.ts           # calling other services
+│   │   └── correlation.ts, validation.ts, swagger.ts
 │   ├── database/
 │   │   ├── data-source.ts       # for the TypeORM command line. Same options as the app
 │   │   ├── migrations/
@@ -526,7 +571,7 @@ python3 -m venv .venv && source .venv/bin/activate && pip install -r requirement
 ## 9. Done means
 
 - [ ] Structure and names follow the project, then this file
-- [ ] A new project's stack has the owner's yes
+- [ ] A new project uses the default stack and the reply names it, or the owner said yes to another one
 - [ ] Types, lint and format pass without warnings, and no rule was switched off to get there
 - [ ] No import across apps, from the inside of another feature, or in a circle
 - [ ] New env values are in `.env.example`, in the check at the start, and in `overview.md`

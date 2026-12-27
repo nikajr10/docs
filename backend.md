@@ -19,6 +19,7 @@ TypeORM and PostgreSQL. In another stack, keep the rules and use that stack's to
 | Starting any backend task | 1 |
 | A new table or column: names, types, keys, constraints, delete rules | 2 |
 | Bookings that must not overlap, reference numbers, trees, translations, history | 2.6 to 2.10 |
+| Several of the same thing for some nights or hours: hotel rooms, rental cars | 2.11 |
 | An index, or a slow query and its `EXPLAIN` | 3 |
 | A list, a table screen, "load more", a filter, a sort, an export, a bulk action | 4 |
 | Data of a row that comes from another table; a query in a loop (N+1) | 5 |
@@ -277,6 +278,7 @@ ALTER TABLE bookings ADD CONSTRAINT ex_bookings_room_dates
 - **A held place that is not paid** is `pending` with an `expires_at`. `now()` is not allowed in the `WHERE`, so a job, and the
   booking itself just before it inserts, sets expired ones to `expired`.
 - Many places per departure is not an overlap. It is a counter (section 6.5).
+- Several of the same room or car, for a range of days: section 2.11.
 
 ### 2.7 Soft delete and what follows from it
 
@@ -397,6 +399,119 @@ DELETE FROM email_messages USING old WHERE email_messages.id = old.id; -- repeat
 - Demo data is a separate command that refuses to run when `NODE_ENV=production`. Never real people.
 - Have one seed that makes **many** rows (10,000 tours, 50 images each). Slow lists show up on your machine and not at the launch.
 - Production data is never copied to another machine unless names, emails, phones and notes are replaced first.
+
+### 2.11 Several of the same thing, for some nights or hours
+
+A hotel has four double rooms, a rental firm six small cars. The guest books the **kind**, and which one it will be is decided later. An
+exclusion constraint (2.6) knows only one single room, and a counter (6.5) does not know which nights are full.
+
+| Way | Use it when |
+|---|---|
+| **Lock the kind, count the fullest night, insert** | Default. The guest may get any of them |
+| One row per real unit, with an exclusion constraint | The unit matters: a room with its own name, a car with its number plate |
+
+**The first way.** `rooms` is the kind and has `quantity`. `bookings` has `room_id`, the dates of 2.6, `status` and `expires_at`.
+
+```ts
+// modules/bookings/rooms-taken.ts
+import type { EntityManager } from 'typeorm';
+
+/**
+ * How many of this room are taken in the fullest night from the first day until the day before the last. `until` null: all nights to come.
+ * Lock the room before, or two requests read the same number.
+ */
+export async function roomsTaken(m: EntityManager, roomId: string, from: string, until: string | null): Promise<number> {
+  const [row] = await m.query<[{ taken: number }]>(
+    `WITH stays AS (
+       SELECT greatest(start_date, $2::date) AS first, end_date AS gone FROM bookings
+       WHERE room_id = $1 AND end_date > $2::date AND ($3::date IS NULL OR start_date < $3::date)
+         AND (status = 'confirmed' OR (status = 'pending' AND expires_at > now()))
+     )
+     -- It is fullest on a day when somebody arrives, so only those days are counted
+     SELECT coalesce(max(taken), 0)::int AS taken FROM (
+       SELECT (SELECT count(*) FROM stays s WHERE s.first <= d.first AND s.gone > d.first) AS taken
+       FROM (SELECT DISTINCT first FROM stays) d
+     ) nights`,
+    [roomId, from, until],
+  );
+  return row.taken;
+}
+```
+
+```ts
+await this.db.transaction(async (m) => {
+  // Everybody who books this kind waits here, so the number is still true when we save.
+  const room = await m.findOne(Room, { where: { id: dto.roomId }, lock: { mode: 'pessimistic_write' } });
+  if (!room?.isActive) throw new NotFoundException('Room not found');
+  if ((await roomsTaken(m, room.id, dto.startDate, dto.endDate)) >= room.quantity)
+    throw new ConflictException({ message: 'This room is no longer free on these dates', code: 'sold_out' });
+  await m.insert(Booking, { ...values, expiresAt: new Date(Date.now() + HOLD_MS) });
+});
+```
+
+- **Count the fullest night, not the overlapping bookings.** One guest stays until the 2nd, another comes on the 3rd: both overlap a stay
+  from the 1st to the 4th, but they need only one room.
+- **Run on PostgreSQL 19, without the line for `expires_at`:** three rooms with three bookings of different, partly overlapping ranges, then 20
+  requests at once for the one that was left. One got it, 19 got a 409. The same 20 over HTTP: one 201, 19 times 409.
+- No constraint stands behind this. **Every** way to take a room uses the same lock: the form, staff who book by phone, a changed date,
+  an import. `READ COMMITTED` is right: the count runs after the lock and sees what the one before has saved.
+- The same lock when staff lower `quantity` or delete the kind: not below `roomsTaken(m, id, today, null)`. Else 409 with the number.
+- One kind is booked by one person at a time, for some milliseconds. Other kinds do not wait.
+- Index: `(room_id, start_date)`. It serves the foreign key too.
+- For hours use `timestamptz` and `starts_at`, `ends_at`. Time to clean or refuel is part of the stored end (2.6).
+
+**Does a request without an answer hold the room?** Default: yes, with an end. `expires_at` is 48 hours for a request that staff answer,
+15 minutes for a payment. Without a hold two people are promised the same room. Without an end strangers fill the calendar. A past hold
+stops counting at once, through the query above, and a job sets it to `expired` (section 16.2). Confirming one that has ended goes through the lock
+and the count again.
+
+**What is free on these dates,** for all kinds in one query. $1 is the first day, $2 the day of leaving. **Not run yet:**
+
+```sql
+SELECT r.id, r.name, r.quantity - coalesce(max(n.taken), 0)::int AS free
+FROM rooms r
+LEFT JOIN LATERAL (
+  SELECT count(b.id) AS taken
+  FROM generate_series($1::date, $2::date - 1, interval '1 day') AS night
+  LEFT JOIN bookings b ON b.room_id = r.id AND b.start_date <= night AND b.end_date > night
+    AND (b.status = 'confirmed' OR (b.status = 'pending' AND b.expires_at > now()))
+  GROUP BY night
+) n ON true
+WHERE r.is_active AND r.deleted_at IS NULL
+GROUP BY r.id
+ORDER BY r.display_order, r.id;
+```
+
+It is only for showing: between looking and booking somebody else may come, and the lock decides. Allow at most 30 nights, and count it in
+the limit for "Search, availability" of `security.md`, "Rate limits".
+
+**The second way: one row per real unit.** The database refuses a double booking by itself. **Not run yet:**
+
+```sql
+CREATE TABLE room_units (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id uuid NOT NULL REFERENCES rooms (id) ON DELETE RESTRICT,
+  name varchar(40) NOT NULL, -- '204'
+  CONSTRAINT uq_room_units_name UNIQUE (room_id, name)
+);
+-- bookings.unit_id uuid NOT NULL REFERENCES room_units (id) ON DELETE RESTRICT, and btree_gist as in 2.6
+ALTER TABLE bookings ADD CONSTRAINT ex_bookings_unit_dates
+  EXCLUDE USING gist (unit_id WITH =, daterange(start_date, end_date, '[)') WITH &&)
+  WHERE (status NOT IN ('cancelled', 'expired') AND deleted_at IS NULL);
+
+-- A unit that is free for the whole stay. No row: sold out
+SELECT u.id FROM room_units u
+WHERE u.room_id = $1 AND NOT EXISTS (
+  SELECT 1 FROM bookings b
+  WHERE b.unit_id = u.id AND b.status NOT IN ('cancelled', 'expired') AND b.deleted_at IS NULL
+    AND daterange(b.start_date, b.end_date, '[)') && daterange($2, $3, '[)'))
+ORDER BY u.name LIMIT 1;
+```
+
+- Two people may find the same unit. The second gets `23P01`: look for another unit and try again, three times at most, then 409.
+- **It can refuse although a room is free every night:** 204 is free until the 3rd and 205 from the 3rd on, but no single one for the whole stay.
+  Staff then move somebody, which is why the first way is the default.
+- A past hold still blocks here, because `now()` is not allowed in the constraint. Set it to `expired` just before the insert.
 
 ## 3. Indexes
 
@@ -539,13 +654,17 @@ export type SortMap = Record<string, string>;
 /** For `@IsIn(sortValues(TOUR_SORT))`: every name, and the same name with a minus for descending. */
 export const sortValues = (map: SortMap) => Object.keys(map).flatMap((name) => [name, `-${name}`]);
 
-export function applySort<T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, map: SortMap, sort: string) {
+/** `nullable`: the names whose column may be empty, such as ['departure']. */
+export function applySort<T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, map: SortMap, sort: string, nullable: string[] = []) {
   const down = sort.startsWith('-');
   const name = down ? sort.slice(1) : sort;
   // hasOwn: `map['constructor']` is not undefined.
   if (!Object.hasOwn(map, name)) throw new Error(`Unknown sort: ${name}`); // the DTO refuses it first, with a 400
-  // Empty values go last in both directions. Without this, Postgres shows them first when descending.
-  return qb.addOrderBy(map[name]!, down ? 'DESC' : 'ASC', 'NULLS LAST');
+  const dir = down ? 'DESC' : 'ASC';
+  // Empty values go last in both directions: Postgres shows them first when descending. Only for columns that can be empty,
+  // because NULLS LAST keeps Postgres from using a plain (created_at DESC, id DESC) index.
+  // The id goes the same way as the column, so that this index gives the whole order.
+  return qb.addOrderBy(map[name]!, dir, nullable.includes(name) ? 'NULLS LAST' : undefined).addOrderBy(`${qb.alias}.id`, dir);
 }
 
 /** One page. Adds the id to the order, so that no row is shown twice or left out when the sort has equal values. */
@@ -553,8 +672,9 @@ export async function paginate<T extends ObjectLiteral & { id: string }>(
   qb: SelectQueryBuilder<T>,
   { page, limit }: Pick<PageQueryDto, 'page' | 'limit'>,
 ): Promise<{ rows: T[]; meta: PageMeta }> {
+  const id = `${qb.alias}.id`;
+  if (!(id in qb.expressionMap.orderBys)) qb.addOrderBy(id, 'ASC'); // applySort has done it already
   const [rows, total] = await qb
-    .addOrderBy(`${qb.alias}.id`, 'ASC')
     .skip((page - 1) * limit)
     .take(limit)
     .getManyAndCount();
@@ -596,7 +716,11 @@ Rules behind it:
 - With no rows, `total` and `totalPages` are 0. The screen shows "Page 1 of 1" or no pager.
 - Any change of filter, search, sort or limit goes back to page 1.
 - **Every sort ends with a unique column.** With `ORDER BY price` and forty tours at the same price, Postgres may give them in another
-  order each time, so tours show twice or never. `paginate` adds the id.
+  order each time, so tours show twice or never. `applySort` adds the id in the direction of the sort, and `paginate` adds it where there is
+  no `applySort`.
+- **The index has the same order as the query.** Measured on 5,000 bookings with the index `(created_at DESC, id DESC)`:
+  `ORDER BY created_at DESC, id DESC` read 3 pages from the index. With `NULLS LAST` and `id ASC` Postgres read the whole table, 189 pages,
+  and sorted it. A column that can be empty is named in `nullable`, and its index is made with `DESC NULLS LAST` too.
 - **Sort columns come from a list in the code.** A column name cannot be a bound parameter, so free text there is SQL injection. Each
   entry in the list has an index, or the table is small.
 - A table without clickable headers has no `sort` parameter. The order is fixed in the service.
@@ -889,7 +1013,7 @@ async list(query: TourQueryDto) {
   if (query.isActive !== undefined) qb.andWhere('tour.isActive = :isActive', { isActive: query.isActive });
   if (query.search)
     qb.andWhere('(tour.title ILIKE :term OR tour.slug ILIKE :term)', { term: likeTerm(query.search) });
-  applySort(qb, TOUR_SORT, query.sort);
+  applySort(qb, TOUR_SORT, query.sort, ['departure']); // the only one of these columns that may be empty
   const { rows, meta } = await paginate(qb, query);
 
   // Two more queries for the whole page, however many rows it has. With no rows, none.
@@ -1442,6 +1566,40 @@ over 300 ms:
 - **Prove it:** `up`, `down`, `up` on a copy with real-looking data, count the rows before and after, and generate once more. The result
   must be "No changes". In CI: run all from an empty database.
 - A backup before a migration that deletes or rewrites, and somebody has tried to restore one.
+
+**The data source of the command line.** `migration:generate`, `migration:run` and the seeds use this file, not the Nest app:
+
+```ts
+// database/data-source.ts
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { Booking } from '../modules/bookings/entities/booking.entity';
+import { Room } from '../modules/rooms/entities/room.entity';
+
+if (existsSync('.env')) process.loadEnvFile('.env'); // it does not replace what the environment has already
+
+/** In a deployed copy DATABASE_URL is the owner of the tables here, not app_user. */
+export default new DataSource({
+  type: 'postgres',
+  url: process.env.DATABASE_URL,
+  synchronize: false,
+  uuidExtension: 'pgcrypto', // the same as in the app, or each generated migration differs
+  invalidWhereValuesBehavior: { null: 'throw', undefined: 'throw' },
+  entities: [Room, Booking], // every entity. One that is missing here is not migrated
+  migrations: [join(__dirname, 'migrations', '*.js')],
+  migrationsTransactionMode: 'each',
+});
+```
+
+```json
+"migration:generate": "typeorm migration:generate -d dist/database/data-source.js",
+"migration:run": "typeorm migration:run -d dist/database/data-source.js",
+"migration:revert": "typeorm migration:revert -d dist/database/data-source.js"
+```
+
+- It reads the built files: build first. `migration:check` is in `release.md`, "CI".
+- Tables without an entity (`staff_users`, `staff_sessions`, `rate_hits`) are left alone by `migration:generate`. Their migration is written by hand.
 
 ### 8.2 What locks, and for how long
 
@@ -2209,6 +2367,7 @@ export const validationPipe = () =>
       new BadRequestException({ message: 'Validation failed', errors: flattenErrors(errors).slice(0, 50) }),
   });
 
+// eslint-disable-next-line no-control-regex -- finding them is the point
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 /** Zero-width space, direction marks and overrides, word joiner, BOM. Not U+200C/200D: Devanagari and emoji need them. */
 const INVISIBLE = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
@@ -2219,7 +2378,7 @@ export function cleanText(value: unknown, key = ''): unknown {
     return /password/i.test(key) ? value : value.normalize('NFC').replace(INVISIBLE, '');
   }
   if (Array.isArray(value)) return value.map((v) => cleanText(v, key));
-  if (value && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value)))
+  if (value && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null))
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, cleanText(v, k)]));
   return value;
 }
@@ -3575,7 +3734,6 @@ import { ConsoleLogger, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Server } from 'node:http';
 import { AppModule } from './app.module';
 import type { Env } from './config/env';
 import { setupApp } from './setup-app';
@@ -3598,7 +3756,7 @@ async function bootstrap() {
   });
   setupApp(app);
   const config = app.get<ConfigService<Env, true>>(ConfigService);
-  const server = (await app.listen(config.get('PORT', { infer: true }))) as Server;
+  const server = await app.listen(config.get('PORT', { infer: true }));
   server.keepAliveTimeout = 65_000; // longer than the 60 s of nginx, or it sends requests into a closing connection: random 502
   server.headersTimeout = 66_000;
   server.requestTimeout = 60_000; // for the whole request to arrive. Raise it when people upload large files on slow lines
@@ -3609,6 +3767,19 @@ void bootstrap();
 
 ```ts
 // setup-app.ts
+import { Logger, ShutdownSignal, UnsupportedMediaTypeException, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
+import type { NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
+import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { correlation } from './common/correlation';
+import { csrf } from './common/csrf';
+import { setupSwagger } from './common/swagger';
+import { CleanTextPipe, validationPipe } from './common/validation';
+import type { Env } from './config/env';
+
 const SLOW_MS = 1000;
 const logger = new Logger('Request');
 
@@ -3756,7 +3927,7 @@ export interface Env {
   CMS_URL: string;
   TRUST_PROXY_HOPS: number;
   BUSINESS_TIME_ZONE: string;
-  FILE_LINK_SECRET: string;
+  FILE_LINK_SECRET?: string;
   INTERNAL_API_TOKEN: string;
   FIELD_KEYS?: string;
   PAYMENT_WEBHOOK_SECRET?: string;
@@ -3793,7 +3964,7 @@ const schema = Joi.object<Env>({
   BUSINESS_TIME_ZONE: Joi.string()
     .valid(...Intl.supportedValuesOf('timeZone'), 'Asia/Kathmandu', 'UTC')
     .required(),
-  FILE_LINK_SECRET: secret.required(),
+  FILE_LINK_SECRET: secret.empty(''), // signs links to private files. With private files: .required()
   INTERNAL_API_TOKEN: secret.required(), // the site's own server sends it (security.md, "Rate limits")
   FIELD_KEYS: Joi.string().empty(''), // only with encrypted columns (security.md, "Encrypted columns")
   PAYMENT_WEBHOOK_SECRET: inProduction(Joi.string().min(16)),
@@ -3808,9 +3979,10 @@ const schema = Joi.object<Env>({
 
 /** Lists every problem at once, by name. Never prints a value: it can be a secret. */
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const { error, value } = schema.validate(raw, { abortEarly: false, stripUnknown: true });
+  const result = schema.validate(raw, { abortEarly: false, stripUnknown: true });
+  const { error } = result;
   if (error) throw new Error(`Wrong env variables: ${error.details.map((d) => `${d.path.join('.')} (${d.type})`).join(', ')}`);
-  return value;
+  return result.value;
 }
 ```
 
@@ -3833,7 +4005,7 @@ config.get('PORT', { infer: true }); // ConfigService<Env, true>: a wrong name i
   enough.
 - `NODE_ENV` says how the code runs. `APP_ENV` says where. Staging has `NODE_ENV=production` and `APP_ENV=staging`, and must not send real
   mail.
-- Our own secrets (`FILE_LINK_SECRET` signs download links) go through `checkSecrets` of `security.md`, "The app does not start with a weak
+- Our own secrets (`INTERNAL_API_TOKEN`, and `FILE_LINK_SECRET` that signs links to private files) go through `checkSecrets` of `security.md`, "The app does not start with a weak
   one": 32 characters, not a placeholder. Two of them must not be equal: call it once more with all names. Sessions need no secret, because
   the cookie holds a random token.
 - No default for a secret. No secret shared between environments.
@@ -3847,6 +4019,15 @@ only the screen. Each flag has a date, and is deleted after the release. A paid 
 ### 23.3 Health
 
 ```ts
+// modules/health/health.controller.ts
+import { setTimeout as sleep } from 'node:timers/promises';
+import { BeforeApplicationShutdown, Controller, Get, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApiExcludeController } from '@nestjs/swagger';
+import { DataSource } from 'typeorm';
+import { Public } from '../../common/access';
+import type { Env } from '../../config/env';
+
 @Injectable()
 export class Readiness implements BeforeApplicationShutdown {
   closing = false;
@@ -3945,6 +4126,36 @@ One process handles all requests on one thread. 200 ms of work is 200 ms of wait
 | `find` inside a `map` over two lists | A `Map` by id first: `new Map(tours.map((t) => [t.id, t]))` |
 | A bad regular expression | Section 14.3 |
 | Image work, PDF, zip | At most 2 at once, the rest waits or gets a 503. Or a worker process |
+
+The gate for pictures. Two at once, 20 wait, then a 503:
+
+```ts
+// common/turns.ts
+import { ServiceUnavailableException } from '@nestjs/common';
+
+export class Turns {
+  private running = 0;
+  private readonly queue: (() => void)[] = [];
+  constructor(private readonly atOnce = 2, private readonly waiting = 20) {}
+
+  async run<T>(work: () => Promise<T>): Promise<T> {
+    if (this.running >= this.atOnce) {
+      if (this.queue.length >= this.waiting) throw new ServiceUnavailableException('Too many pictures at once. Try again in a moment');
+      await new Promise<void>((next) => this.queue.push(next)); // the one before hands over its place
+    } else this.running++;
+    try {
+      return await work();
+    } finally {
+      const next = this.queue.shift();
+      if (next) next();
+      else this.running--;
+    }
+  }
+}
+```
+
+One `Turns` for the whole process: `const pictures = new Turns()`, then `pictures.run(() => processImage(buffer, 'file'))`. The waiting and the
+503 were not run yet. It counts per process.
 
 - **Memory.** `--max-old-space-size` at about 75 % of the container: 384 for 512 MB. Pictures live outside of it: one photo of 7000 x 7000
   takes about 500 MB when it is opened, so limit pixels and not only bytes.
@@ -4106,11 +4317,11 @@ as the second lock. A database for each customer only when a contract asks for i
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 
-/** Before each test file. Faster than building the tables again, and works with commits and several connections. */
+/** Before each test file, through a connection of the OWNER of the tables: app_user may not truncate. Faster than building the tables again, and works with commits and several connections. */
 export async function emptyDatabase(db: DataSource) {
-  const [{ name }] = await db.query(`SELECT current_database() AS name`);
+  const [{ name }] = await db.query<[{ name: string }]>(`SELECT current_database() AS name`);
   if (!/test/.test(name)) throw new Error(`Refusing to empty ${name}`);
-  const tables: { t: string }[] = await db.query(
+  const tables = await db.query<{ t: string }[]>(
     `SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'`,
   );
   if (tables.length) await db.query(`TRUNCATE ${tables.map((x) => x.t).join(', ')} RESTART IDENTITY CASCADE`);
@@ -4126,14 +4337,24 @@ export async function tourRow(db: DataSource, over: Record<string, unknown> = {}
     ...over,
   };
   const names = Object.keys(row);
-  const [saved] = await db.query(
+  const [saved] = await db.query<[{ id: string; slug: string }]>(
     `INSERT INTO tours (${names.join(', ')}) VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`,
     Object.values(row),
   );
-  return saved as { id: string; slug: string };
+  return saved;
 }
 ```
 
+- **The app under test connects as `app_user`, the helpers as the owner of the tables** (section 7.1). With `app_user` the `TRUNCATE` ends in
+  `permission denied`:
+
+  ```ts
+  const owner = await new DataSource({ type: 'postgres', url: process.env.TEST_OWNER_URL }).initialize();
+  await emptyDatabase(owner); // and owner.destroy() in after(), before app.close()
+  ```
+
+- Give the runner a limit, `node --test --test-timeout=60000`. A `before` that fails can leave the app open, and the run then never ends.
+  Close with `app?.close()` in `after`.
 - Test files that share a database run one after another: `node --test --test-concurrency=1`, or `jest --runInBand`. Otherwise one file
   empties the tables of another, and tests fail at random. Seen while testing this guide.
 - For speed, one database per test worker (`app_test_1`), made from a template: `CREATE DATABASE app_test_1 TEMPLATE app_test_template`. The
@@ -4164,13 +4385,13 @@ jest.useFakeTimers({
 One test that walks **every route the router knows**. A new route without a line in the table fails, so nobody forgets a guard.
 
 ```ts
-const ALL = ['nobody', 'viewer', 'editor', 'admin', 'owner'] as const;
+const ALL = ['nobody', 'editor', 'admin', 'owner'] as const;
 /** Who may use each route. A new route that is not here fails the test. */
 const ACCESS: Record<string, readonly (typeof ALL)[number][]> = {
   'GET /api/v1/tours/public': ALL,
-  'GET /api/v1/tours': ['viewer', 'editor', 'admin'],
+  'GET /api/v1/tours': ['editor', 'admin'],
   'GET /api/v1/tours/export': ['admin'],
-  'GET /api/v1/tours/:id': ['viewer', 'editor', 'admin'],
+  'GET /api/v1/tours/:id': ['editor', 'admin'],
   'POST /api/v1/tours': ['editor', 'admin'],
   'POST /api/v1/tours/bulk-hide': ['editor', 'admin'],
   'PATCH /api/v1/tours/:id': ['editor', 'admin'],
@@ -4244,9 +4465,12 @@ import addFormats from 'ajv-formats';
 
 /** Compares an answer with its schema in Swagger. A field that the docs do not know is an error too. */
 export function contract(document: OpenAPIObject) {
-  const text = JSON.stringify(document, (_, v) =>
-    v?.type === 'object' && v.properties ? { additionalProperties: false, ...v } : v,
-  );
+  const text = JSON.stringify(document, (_, v) => {
+    if (v?.type === 'object' && v.properties) return { additionalProperties: false, ...v };
+    // "This DTO or null" is written as nullable + allOf, and ajv reads nullable only beside a type.
+    if (v?.nullable && v.allOf) return { anyOf: [{ allOf: v.allOf }, { type: 'null' }] };
+    return v;
+  });
   const ajv = new Ajv({ strict: false, allErrors: true });
   (addFormats as unknown as (a: Ajv) => void)(ajv);
   ajv.addSchema(JSON.parse(text), 'api');
@@ -4275,7 +4499,7 @@ expect(check('get', '/api/v1/tours', res.status, res.body)).toEqual([]);
 
 | Mistake | Instead |
 |---|---|
-| Lists sorted by order and date, but not by id: rows jump between pages | `paginate` adds the id |
+| Lists sorted by order and date, but not by id: rows jump between pages | `applySort` and `paginate` add the id |
 | `ILIKE '%${search}%'` without escaping, copied into every service | `likeTerm`, once |
 | `getOne()` with a sort, without a limit, read the whole table | `.limit(1)`, or `findOne` |
 | A public list without a maximum loads every tour with all its text | `take`, and only the columns of the card |

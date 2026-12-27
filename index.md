@@ -23,10 +23,38 @@ has to be thought of twice. They are too long for one read, so:
 
 1. Read the top with **Find it fast**.
 2. Read every section it names for your work, **whole**. A list touches paging, N+1, indexes, the list screen and permissions, so that is
-   five sections, not one. For a whole new project, read the file in parts from start to end.
+   five sections, not one. **Small job, small reading** below says which ones for the usual jobs. A large new project reads the file in
+   parts from start to end.
 3. Always read its **Mistakes that have happened** and **Done means**, near the end.
-4. Find a section with `grep -n '^##' docs/backend.md`, and read from that line on. Copy the code there: it was tested. Do not write
-   your own version from memory.
+4. Find a section with `grep -n '^##' docs/backend.md`, and read from that line on. Copy the code there and test it in your
+   project: most of it ran in test projects, not every line. Do not write your own version from memory.
+
+**Small job, small reading.** The titles stand in the files as written here. "All" means with its subsections.
+
+| Job | Read |
+|---|---|
+| **One new endpoint** | `backend.md`: The order of work, The endpoint sheet, Status codes, Responses: one shape everywhere, Rules per field, What every endpoint has, What to test per endpoint. `security.md`: Six questions, The guard, The record: put the owner into the query |
+| **One new list or table page** | `backend.md`: Which ones (indexes), Lists and paging (all), No queries in a loop (N+1) (all), Search. `frontend.md`, for the screen: Every screen, Tables and lists (all) |
+| **One new page of the site** | `frontend.md`: Structure of a public page, Design tokens first, Every screen, Next.js App Router (all), Speed, Accessibility: WCAG 2.2 AA. `seo.md`: Each page, The metadata function |
+| **Small backend** (up to about 6 tables, one server) | `language.md`: Shared standards, NestJS + TypeORM. `backend.md`: The order of work, Tables, Indexes, Lists and paging, No queries in a loop (N+1), Writing: transactions, locks, races, Limits, set once, Rules (migrations), The API contract, Errors, Payloads, API documentation with Swagger, Start, settings, stop, Backend tests. `security.md`: Access: who may do what, Login up to "Guessing, without letting strangers lock people out", CSRF: another site uses the login of our user, Files, Limits, spam and robots |
+| **Small site** (up to about 10 pages) | `language.md`: Shared standards, Next.js. `frontend.md`: 1 to 5, 7 to 9, 11 to 13. `seo.md`: Each page, The metadata function, Files for machines |
+| **Small CMS** (a few lists, no page sections) | `cms.md`: The idea, What to build, How CMS, API and site talk, The fields, Lists, The screens, Nobody loses work, Upload and storage, Adding something, end to end. The small backend row too |
+
+Add **Mistakes that have happened** and **Done means** of each file. Tick only what the job has, and leave the rest out without a word.
+
+| A small project leaves out | Add it when |
+|---|---|
+| Bulk actions, the show switch as its own route | Staff do the same thing to many rows, or say that they miss it |
+| Upload library, "Replace everywhere", private originals | The same picture is used in several places, or the image editor is built |
+| Outbox and jobs | The first email, or the first call that may fail |
+| The key table of "Idempotency-Key" | Payments. Until then a unique `request_id` on the row |
+| Audit log | Three or more staff, or personal data is exported |
+| `FILE_LINK_SECRET`, signed links | Private files |
+| Reset links, second step | More than one or two staff accounts. The second step also with money |
+| Redis, CDN, second server | The numbers of `backend.md`, "Which tool, and from when" |
+
+Never left out, however small: login limits, roles on each route, validation, paging, migrations, Swagger, and a test for each rule about
+money, places or rights.
 
 At the start of a session, also read `overview.md` and `lessons.md`, and `progress.md` when the task continues earlier work.
 If `overview.md` says `status: template`, do `setup.md` first, then the owner's prompt.
@@ -68,7 +96,8 @@ Only the owner's own words lift these, for that one time.
 
 1. **Never touch production:** no servers, databases, deploys, migrations, scripts or data. Local and scratch only.
 2. **Always work on the `njr` branch.** Run `git branch --show-current` before the first edit and before each commit. Create `njr` from the
-   current branch if it is missing. Never commit to `main`. If switching would carry uncommitted changes you did not make, ask first.
+   current branch if it is missing. Never commit to `main`, with one exception: in an empty repository the first commit, this folder and
+   the two root files, goes on `main`, or `njr` would have nothing to start from. If switching would carry uncommitted changes you did not make, ask first.
 3. **Commit at every small milestone, no matter what**, without being asked. The history is how the owner and the next agent follow the
    work. `workflow.md` step 4 says what a milestone is and how to commit.
 4. **Never push**, force-push or open a pull request.

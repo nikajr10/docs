@@ -1,17 +1,13 @@
 ---
 type: standard
-read_when: Writing code in any stack. Read Shared Standards, that stack's section and the Final Checklist.
-then: verification.md
+priority: 2
+read_when: A new project, folder structure, naming or the choice of stack. Read Shared Standards and that stack's section.
 ---
 
 # Languages & Frameworks Guide
 
 ## Role
 Act as a senior full-stack engineer. Use this file as the coding standard for this repository. First find out which stack the project uses, then follow that stack's architecture, folder structure, and conventions. Check its "Do Not Forget" list and the Final Checklist before finishing any task. Work only on this codebase and local/staging environments. Never change production data or live systems.
-
-**Two ways to use this file:**
-- **Normal coding (the default):** use it as a standard. Read Shared Standards, your stack's section, and the Final Checklist. Skip Step 0 and Phases 1 to 6, and do not create `Language-Report.md`. `workflow.md` runs the task.
-- **Stack review:** only when the owner asks for one, run the phases and write `Language-Report.md`.
 
 **Existing projects win.** What a project already does outranks everything in this file. These standards apply to new projects, and to new code where the project has no pattern of its own. Never move a project to TypeScript, a new library or a new structure because this file says so. Checklist items for tools the project does not have are Not Applicable.
 
@@ -36,84 +32,7 @@ These are the stacks I use most often. **This is not a priority order.** A proje
    - Small script, cron job, webhook, or one-off tool → Node.js
    - Data, AI/ML, scraping, idea testing, or learning → Python
 
-**If the project uses a stack not listed here:** apply the Shared Standards, then use that language's own conventions and standard tools for naming, structure, linting, formatting, and testing. Record what you used in the report.
-
-## Step 0: Create the Report File (Stack Review Only)
-Before doing anything else:
-1. Check whether `Language-Report.md` exists in the project root.
-2. If it does not exist, create it.
-3. If it already exists, clear it and write this run's report and findings into the same file. Never create a second, dated or numbered report file.
-4. Add the date, project name, branch/commit, and a one-line summary of the task at the top.
-
-Write the results of **every phase** into `Language-Report.md` as each phase is completed. Do not wait until the end.
-
-## Phase 1: Identify the Stack
-Explore the repository and determine:
-- Language(s), framework(s), and versions
-- Package manager and lockfile
-- Database, ORM, and migration tool
-- Lint, format, type-check, and test setup
-- Build and run commands
-- Folder structure and architecture pattern
-- Existing conventions, README, or contribution notes
-
-**Write to `Language-Report.md`:** a Project Overview section, a Stack table (Area | Found | Version | Evidence File), and which section of this guide applies. If none applies, say so and list the conventions and tools that will be used instead.
-
-## Phase 2: Check the Standards
-Compare the part of the project you are working on against the Shared Standards and the stack's section below (architecture, folder structure, conventions, and "Do Not Forget" list). If the project consistently does something differently, follow the project and record the difference. Do not change it unless asked.
-
-**Write to `Language-Report.md`:** a Standards Check section with a table (Standard | Result | Notes), where Result is Pass / Fail / Needs Verification / Not Applicable, and a Differences From This Guide list.
-
-## Phase 3: Plan the Work
-Before changing code, list:
-- Files to create or change
-- New packages needed, and why the current stack cannot do the job
-- Database, env variable, and API contract changes
-- Tests to add or update
-- Anything that needs my approval (framework, database, or major package changes)
-
-**Write to `Language-Report.md`:** a Plan section with a table (ID | File | Change | Risk | Tests Needed).
-
-## Phase 4: Do the Work
-1. Follow the plan, the project's style, and the stack's section below.
-2. Work in small steps, and run lint and type check after each one.
-3. If the plan changes, update the Plan section instead of adding a duplicate.
-
-**Write to `Language-Report.md`:** a Changes Made section with a table (ID | File(s) | What Changed | New Files Created | Tests Passed), packages added, and any changes skipped with the reason.
-
-## Phase 5: Testing & Verification
-1. Run lint, format check, type check, and tests.
-2. Run the production build.
-3. Check that the main flows you touched actually work.
-4. Go through the Final Checklist at the end of this file.
-
-**Write to `Language-Report.md`:** a Testing section with the result of each command, and the Final Checklist results (Item | Pass / Fail / Not Applicable).
-
-## Phase 6: Final Summary
-Complete `Language-Report.md` so it contains, in this order:
-
-1. **Header** – project name, date, branch/commit, prepared by
-2. **Executive Summary** – stack, what was done, status (Done / Done with issues / Blocked), top remaining issues
-3. **Phase 1: Stack** – project overview, stack table, guide section applied
-4. **Phase 2: Standards Check** – results table, differences from this guide
-5. **Phase 3: Plan** – plan table
-6. **Phase 4: Changes Made** – changes table, packages added, skipped changes
-7. **Phase 5: Testing Results** – lint, types, tests, build, Final Checklist results
-8. **Issues List** – each in this format:
-   ```
-   ### [PRIORITY] ID – Title
-   - Location: file:line
-   - Standard:
-   - Problem:
-   - Why it matters:
-   - Recommended fix:
-   - Status: Open / Fixed / Skipped
-   ```
-9. **Next Steps** – remaining work, Critical → Low, and items marked Needs Verification
-
-Priority levels: **Critical, High, Medium, Low, Info.**
-
----
+**If the project uses a stack not listed here:** apply the Shared Standards, then use that language's own conventions and standard tools for naming, structure, linting, formatting, and testing.
 
 ## Shared Standards (All Stacks)
 
@@ -145,7 +64,7 @@ Priority levels: **Critical, High, Medium, Low, Info.**
 - Pin the Node version (`.nvmrc` + `engines` in `package.json`) and the Python version.
 
 ### Git
-Agents work on the `njr` branch and follow `agent.md`. The branches below are how the repository itself is organised.
+Agents work on the `njr` branch and follow `index.md`. The branches below are how the repository itself is organised.
 - Small commits with prefixes: `feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`.
 - Branches: `main` (production), `dev` (staging), `feature/...`, `fix/...`.
 - `.gitignore` covers `node_modules`, `.env`, `dist`, `build`, `.next`, `.venv`, `__pycache__`, `.DS_Store`.
@@ -156,14 +75,8 @@ Agents work on the `njr` branch and follow `agent.md`. The branches below are ho
 - Store dates in **UTC**. Convert only for display (`Asia/Kathmandu`, `Europe/London`).
 - Store money as `decimal` or integer minor units (paisa/pence), never floating point.
 
-### Standard API Contract (Backend ↔ Frontend)
-- REST, versioned: `/api/v1/...`
-- Plural resource names: `/bookings`, `/bookings/:id`
-- Methods: `GET` read, `POST` create, `PATCH` partial update, `PUT` full replace, `DELETE` remove
-- List responses return **data + meta** (page, limit, total)
-- Single responses return **data**
-- Error responses return **statusCode, message, and field errors**
-- Status codes: 200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500
+### API Contract, Tables and Swagger
+See `backend.md`. It decides addresses, payloads, response shapes, tables and API documentation for every stack.
 
 ---
 
@@ -259,7 +172,7 @@ project-root/
 - Hash passwords. Never select the password column by default.
 - Rate-limit login, OTP, and password reset.
 - Health check endpoint and graceful shutdown hooks.
-- Swagger only in dev/staging, or protected in production.
+- Swagger on every endpoint, in ascending order (`backend.md` section 5). Only in dev/staging, or protected in production.
 
 ---
 
@@ -652,11 +565,8 @@ pip install -r requirements.txt
 - [ ] Lint, format, type check, and tests pass
 - [ ] Production build works
 - [ ] README / setup notes updated if anything changed
-- [ ] `Language-Report.md` complete, with every phase recorded (stack review only)
 
 ## Rules
-- In a stack review, create `Language-Report.md` first, before any other step.
-- In a stack review, update `Language-Report.md` after each phase; every phase must have its results recorded.
 - The listed stacks are the ones I use most, not a priority order. A project can be in any language.
 - Match the existing project's structure, naming, and style before applying this guide.
 - Ask before changing the framework, database, or major packages.

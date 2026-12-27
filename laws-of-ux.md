@@ -1,7 +1,7 @@
 ---
 type: standard
+priority: 2
 read_when: Any visible UI change. Start with At a glance and the Checklist.
-then: verification.md
 ---
 
 # Laws of UX

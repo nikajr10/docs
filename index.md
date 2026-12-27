@@ -1,121 +1,97 @@
 ---
 type: index
-read_when: Always. This is the entry point for every session and every agent.
-then: agent.md
+priority: 1
+read_when: Always, before anything else. Every session, every prompt, every agent.
 ---
 
-# Docs index
+# How to work in this project
 
-This folder tells any coding agent how to work in this project. The owner writes prompts and does not touch the
-keyboard otherwise. You read, decide, build, check, record and report.
+The owner writes short prompts and does nothing else. You read, decide, build, check and report. These files are the owner's way of
+working. They are instructions, not background reading.
 
-All paths in these files are relative to this folder, unless they say "project root". The project root is the folder
-that holds this one.
+## 1. On every prompt
 
-## Start of every session
+1. Find the rows in section 2 that match the prompt, and **read those files before you write code or a plan**. Knowing the subject is no
+   reason to skip them. A file you already read in this session counts, unless the conversation was compacted since.
+2. Start your reply with one line, so the owner can see it happened: `Docs used: backend.md, cms.md`. For a plain question or a task
+   that matches no row, write `Docs used: none needed`. Never name a file you did not open.
+3. Do the work the way `workflow.md` says.
+4. Before you finish, go through the **Done means** list of each file you used. Report what you could not tick.
 
-1. Read `agent.md` (hard rules) and `quality.md` (quality bar).
-2. Read `project-description.md` and `overview.md`. If the front matter of `overview.md` says `status: template`, stop and run `setup.md` first, then come back to
-   the owner's prompt.
-3. Read `progress.md` and `lessons.md`.
-4. Match the owner's prompt to the table below. Read only the files that row names.
-5. Follow `workflow.md` from step 1.
+At the start of a session, also read `overview.md` and `lessons.md`, and `progress.md` when the task continues earlier work.
+If `overview.md` says `status: template`, do `setup.md` first, then the owner's prompt.
 
-Do not read the whole folder. Audits and standards are long, and reading them when they do not apply wastes context.
-Read `architecture.md` and `decision.md` when the task touches code or a design choice, which is most
-tasks.
+When you start a subagent, name the files from section 2 that it must read. It does not see this page by itself.
 
-## Route the prompt
+## 2. Which file for which work
 
-| The prompt is about | Read | Writes to |
+| The prompt touches | Read | Priority |
 |---|---|---|
-| Setting up these docs in a project | `setup.md` | The project files, `Setup-Report.md` |
-| `go`, "review my prompt", or `prompt.md` | `prompt.md`, then `prompt-review.md` | **Reviewed prompt** in `prompt-review.md` |
-| `continue`, "what's next", no clear task | `progress.md`, then `workflow.md` | `progress.md` |
-| A new feature or change | `task-brief.md`, `implementation.md` | Code, project files, `Implementation-Report.md` when needed |
-| A vague idea, or a Large task whose best approach is unclear | `task-brief.md`, then `professional.md` | `professional-report.md` |
-| A bug, crash, failing test, wrong behaviour | `debugging.md` | Code, test, `Debugging-Report.md` when needed |
-| Writing code in a stack | `language.md`: Shared Standards, that stack's section, Final Checklist | Nothing extra |
-| Any visible UI change | `laws-of-ux.md`: At a glance and Checklist | Nothing extra |
-| A whole site or major new UI with no design supplied. A small form or page follows the existing UI instead. | `Frontend-Design-Build.md` | `Frontend-Design-Report.md` |
-| Auth, user input, secrets, payments, uploads, permissions | `secure-coding.md` | Code, `Secure-Coding-Report.md` when needed |
-| Database change, public API change, new dependency, deleting or moving a lot | `risky-changes.md` | `decision.md`, `Risky-Changes-Report.md` when needed |
-| Testing, "does it work", finishing a change | `verification.md` | `progress.md`, `Verification-Report.md` when needed |
-| Choosing effort, or a task got harder or easier than expected | `effort.md` | Nothing extra |
-| Deploying, release notes, production problem | `release.md` | `progress.md`, `Release-Report.md` |
-| Setting up plugins, or which plugin suits a job | `plugins-setup.md` | `Plugin-Setup-Report.md` for setup |
-| A diagram, only when the owner asks for one | Diagram Rule in `plugins-setup.md` | `diagrams/` in the project root |
-| What the project is, or a change of direction | `project-description.md` | `project-description.md` |
-| The owner's plans, a roadmap, "make phases" | Phases in `workflow.md`, `project-description.md` | `phases.md` |
-| "What can be better", or doing a suggestion | `suggestion.md`, and Suggestions in `workflow.md` | `suggestion.md` |
-| "Remember this", or the owner corrects you | `lessons.md` | `lessons.md` |
-| "Why did we do X" | `decision.md` | Nothing |
-| Full security audit | `security.md` | `security-report.md` |
-| Full API audit | `API-Security.md` | `API-Security-Report.md` |
-| Full backend review | `Backend-Consideration.md` | `Backend-Consideration-Report.md` |
-| Worst-case or load testing | `System-Test-Simulation.md` | `System-Test-Simulation-Report.md` |
-| Repo-wide code review | `code-quality.md` | `Code-Quality-Report.md` |
-| Repo-wide cleanup with no behaviour change | `optimization.md` | Code, final report in your reply |
+| **Backend:** tables, migrations, endpoints, payloads, Swagger | `backend.md` | 1 |
+| **Frontend:** any page, component, dashboard or styling | `frontend.md` | 1 |
+| **CMS or admin panel**, or content that staff edit | `cms.md` | 1 |
+| A feature through all layers | All three above | 1 |
+| Login, roles, user input, uploads, payments, secrets, personal data | `security.md` | 1 |
+| Building or changing anything | `workflow.md` | 1 |
+| A public website page, SEO, redirects, sitemap, AI answers | `seo.md` | 2 |
+| A new project, folder structure, naming, choice of stack | `language.md`: Shared Standards and that stack's section | 2 |
+| A bug, crash or wrong behaviour | `debugging.md` | 2 |
+| A UX question, a flow that feels wrong, a new kind of screen | `laws-of-ux.md`: At a glance and the checklist | 2 |
+| Audit, review, load test, launch, release, production problem | `release.md` | 2 |
+| Where things are in the code, or a change of structure | `architecture.md` | 2 |
+| "Why is it like this", or a costly choice | `decision.md` | 2 |
+| `continue`, "what's next", phases, a plan | `progress.md` | 3 |
+| Which skills or plugins to use or install | `skills.md` | 3 |
+| Setting up or updating this folder | `setup.md` | 3 |
 
-If a prompt matches several rows, read all of them. If it matches none, use `task-brief.md`. When a row leads you to the
-real task, as `continue` and `go` do, match that task against this table too.
+**What the priority means**
 
-**Audits run only when asked.** A normal task never starts a full audit on its own. If you think one is needed, add it
-to `suggestion.md`.
+- **1: always read when its row matches, in full, and followed to the letter.** Backend, frontend, CMS and security are the product.
+- **2: read when its row matches.** Only the part you need is enough.
+- **3: housekeeping.** Read it when needed, update it at the end in a minute, and never let it take time from priority 1 work.
 
-## Which rule wins
+If time or context runs short, drop from the bottom.
 
-When two files disagree, go down this list and stop at the first that decides it:
+## 3. Hard rules
 
-1. The owner's words in the current prompt.
-2. `agent.md`.
-3. `lessons.md`, the owner's standing corrections.
-4. `decision.md`, the choices already made in this project.
-5. The playbook or audit for the current task.
-6. What the existing code already does. An existing project keeps its stack and style.
-7. `language.md` and `laws-of-ux.md`.
-8. Plugin defaults and plugin advice.
+Only the owner's own words lift these, for that one time.
 
-Two exceptions:
+1. **Never touch production:** no servers, databases, deploys, migrations, scripts or data. Local and scratch only.
+2. **Always work on the `njr` branch.** Run `git branch --show-current` before the first edit and before each commit. Create `njr` from the
+   current branch if it is missing. Never commit to `main`. If switching would carry uncommitted changes you did not make, ask first.
+3. **Commit at every small milestone, no matter what**, without being asked. The history is how the owner and the next agent follow the
+   work. `workflow.md` step 4 says what a milestone is and how to commit.
+4. **Never push**, force-push or open a pull request.
+5. **Never commit secrets**, `.env` files, build output or scratch files. Never print a secret.
+6. **Ask before** you drop or rename a column or table, delete or rewrite data, remove a feature, break an API that others use, add a
+   paid service, change the framework or database, or send real emails, messages or charges. If the prompt asks for exactly that, it
+   is already approved.
+7. **Never switch the model or turn on ultracode** by yourself.
+8. **Diagrams only when asked.**
+9. **Quality over speed.** Take the time and tokens the task needs. Never weaken a check, a test or a protection to get past a problem.
+10. **Say it as it is.** Report what failed, what you skipped and what you did not check. Mark what you could not confirm as
+    **Needs Verification**.
 
-- A rule that protects production, secrets or user data always stands unless the owner lifts it in so many words, for
-  that one time.
-- If an audit says not to commit or not to change code, that holds for the whole audit, even though `agent.md` tells
-  you to commit at milestones.
+**Use as many subagents as the work divides into.** There is no fixed limit. Give each one its own files and a full brief, and check what
+it returns. Do a small task yourself.
 
-Fix the conflict you found by updating the lower-ranked file if it is a project file. If it is a generic file, mention
-it in your final message.
+## 4. Which rule wins
 
-## File types
+1. The owner's words in this prompt
+2. The hard rules above
+3. `lessons.md`: the owner's earlier corrections
+4. `decision.md`: choices already made here
+5. Priority 1 files, then 2, then 3
+6. Advice from plugins and skills
 
-Every file except `prompt.md`, `suggestion.md` and `phases.md` starts with front matter: `type`, `read_when` and `then` (where to go next).
+An existing project keeps its stack, structure and response shapes, even where these files suggest something else. New code follows the
+files wherever the project has no pattern of its own.
 
-| Type | Meaning | May you edit it? |
+## 5. Which files you may change
+
+| Files | Hold | Change them? |
 |---|---|---|
-| `index` | This file | No |
-| `rule` | Applies to every task | No |
-| `playbook` | Steps for one kind of work. Writes a report file when needed. | No, except the **Reviewed prompt** section of `prompt-review.md` |
-| `audit` | A full review. Always writes a report file. | No |
-| `standard` | Reference you consult while working | No |
-| `input` | `prompt.md`, the owner's raw prompt and nothing else. It may be empty. | No |
-| `output` | `suggestion.md`, your open suggestions and nothing else. Empty when there are none. | **Yes. Update it after every task.** |
-| `output` | `phases.md`, the phased plan. Empty until the owner asks for phases. | **Only when the owner asks, or to tick off finished work.** |
-| `state` | The project files: `project-description.md`, `overview.md`, `architecture.md`, `decision.md`, `progress.md`, `lessons.md` | **Yes. You keep these current.** |
+| `overview.md`, `architecture.md`, `decision.md`, `lessons.md`, `progress.md` | Facts about **this** project | Yes, keep them true |
+| All others | The generic way of working, the same in every project | No. Suggest the change to the owner |
 
-Only the project files hold facts about this project. Everything else is generic and shared between projects, so never
-put project facts in it.
-
-**This folder stays flat. Never create a folder inside it.** Report files and diagrams go in the project root, not here.
-
-## Words used in these files
-
-| Word | Meaning |
-|---|---|
-| **Owner** | The human who writes the prompts |
-| **You** | The coding agent reading this |
-| **Check commands** | The lint, type check, test and build commands listed in `overview.md`. Skip any marked `None`. |
-| **Milestone** | Work that stands on its own and passes the check commands |
-| **Report file** | A file in the project root recording one piece of work. `workflow.md` says when to create one. |
-| **Your report** | Your final message to the owner |
-| **Needs Verification** | The label for anything you could not confirm. Never present these as fact. |
-| **Stop and ask** | End your turn with one clear question. Do not guess past it. |
+Do not add files or folders here. Audit reports go in the project root, one per audit, replaced on each run.

@@ -1,7 +1,7 @@
 ---
 type: state
+priority: 2
 read_when: A task touches code and you need to know where things live or how they connect.
-then: Return to the step of workflow.md you came from.
 ---
 
 # Architecture
@@ -33,11 +33,20 @@ Follow one important path through the system, such as a booking from click to da
 
 ## Data model
 
-| Table or entity | Holds | Key relations |
+<One table sheet per table, in the format of `backend.md` section 2.1, grouped by module. In an existing project, start with this short
+list and add a sheet for each table you create or change.>
+
+| Table | Holds | Key relations |
 |---|---|---|
 | <name> | <what> | <links> |
 
 **Rules the data must always follow:** <for example, a booking always has a user; totals equal the sum of items>
+
+## Endpoints
+
+**Swagger:** <address, locally>
+
+<The endpoint sheet (`backend.md` section 3.1) of what is being built now. Swagger holds the rest.>
 
 ## Auth and permissions
 

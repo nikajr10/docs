@@ -1,82 +1,56 @@
 ---
 type: state
-read_when: Every session, and whenever the prompt is `continue`.
-then: lessons.md
+priority: 3
+read_when: The prompt is `continue`, asks for phases or a plan, or carries on earlier work.
 ---
 
 # Progress
 
-This file is the project's short-term memory, and what lets a new session carry on as if nothing stopped. Write it for a
-reader who knows nothing about the last session.
+Where the work stands, for somebody who knows nothing about the last session. Keep it short: a minute to update, a minute to read.
 
-## Rules
-
-- Update it in the same commit as the work.
-- **Now** and **Next** must always reflect the truth. Replace old content. Do not let it pile up.
-- Keep **Log** to the last 15 entries, and delete older ones. Git history keeps them.
-- `continue` means: pick up **Handoff** if it has content, then finish **Now**. If both are empty, start the top item in
-  **Next** that is not blocked. If **Next** is empty too, take the next open task in the current phase of `phases.md`.
-  Do one item, then report and stop, unless the owner says to do more.
+- **Now**, **Next** and **Handoff** are always true. Replace old text, do not pile it up.
+- `continue` means: Handoff first, then Now, then the top of Next that is not blocked. Finish one item and report.
+- **Phases** are written only when the owner asks. They are in order, each leaves the product working, and each has a result that can be
+  tested. Then stop until the owner says go.
 
 ## Now
-
-<!-- What is in progress. For a Large task, put the brief and plan here. -->
 
 Nothing in progress.
 
 ## Next
 
-<!-- Order: anything exposing data or accounts right now, the owner's requests, other security work, then other bugs.
-     Ideas go in `suggestion.md`. -->
+<!-- Security and data problems first, then the owner's requests, then bugs. Say what a blocked item is waiting for. -->
 
 None yet.
 
-## Blocked
+## Phases
 
-<!-- What is stuck, what it is waiting for, and who must act. -->
+<!-- ### Phase 1: <name> (not started / in progress / done)
+- [ ] <task>
+**Done when:** <testable result> -->
 
-Nothing blocked.
+None.
 
-## Plan
+## For the next release
 
-<!-- For a Large task, use this shape. Delete it when the task ends.
-
-**Goal:** <the outcome>
-- [x] Milestone 1: <result>
-- [ ] Milestone 2: <result>
-- [ ] Milestone 3: <result>
--->
-
-## Notes for next release
-
-<!-- Migrations, new env variable names, deploy order and manual steps. `release.md` reads this. -->
+<!-- Migrations, new env names, manual steps. -->
 
 None yet.
 
-## Check results
+## Checks
 
-<!-- The latest state of the check commands. -->
+<!-- Lint, types, tests, build: result and date. Known failures from before. -->
 
-| Check | Result | Date |
-|---|---|---|
-| Lint | Not run | |
-| Type check | Not run | |
-| Tests | Not run | |
-| Build | Not run | |
+Not run yet.
 
 ## Log
 
-<!-- Newest first. One line for each milestone. Format:
-- YYYY-MM-DD: <what changed>. Checked: <what you ran>. -->
+<!-- Newest first, one line per milestone, the last 15. - YYYY-MM-DD: <what changed>. Checked: <what you ran>. -->
 
 None yet.
 
 ## Handoff
 
-<!-- Fill this in when a session ends with work unfinished. Clear it once picked up.
+<!-- When a session ends unfinished: stopped at, tried, do next, watch out for. Clear it once picked up. -->
 
-**Stopped at:** <the exact point>
-**Tried so far:** <what worked and what did not>
-**Do next:** <the first concrete step>
-**Watch out for:** <anything non-obvious>
--->
+None.

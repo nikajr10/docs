@@ -1,7 +1,7 @@
 ---
 type: state
+priority: 1
 read_when: Every session, and whenever the owner corrects you or says "remember".
-then: Match the owner's prompt in index.md.
 ---
 
 # Lessons

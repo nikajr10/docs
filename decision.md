@@ -1,7 +1,7 @@
 ---
 type: state
+priority: 2
 read_when: Before changing a design or a major choice, or when someone asks why something is the way it is.
-then: Return to the step of workflow.md you came from.
 ---
 
 # Decisions

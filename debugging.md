@@ -1,29 +1,13 @@
 ---
 type: playbook
+priority: 2
 read_when: The task is a bug, crash, failing test, regression, or behaviour that looks wrong.
-then: verification.md
 ---
 
 # Fix a bug
 
 A bug report names a symptom. Your job is to find the cause. A fix you cannot explain is a guess, and a guess that
 happens to work comes back later.
-
-## Step 0: Create the report file (when needed)
-
-Create `Debugging-Report.md` when the cause was not obvious, it took more than a few attempts, or the bug touched data, money or security. Skip it otherwise.
-
-Before doing anything else:
-1. Check whether `Debugging-Report.md` exists in the project root.
-2. If it does not exist, create it.
-3. If it exists from an earlier run, clear it and write this run's report and findings into the same file. If it
-   belongs to the run still in progress, carry on in it. Never create a second, dated or numbered report file.
-4. Add the date, project name, branch/commit, and a one-line summary of the task at the top.
-
-Write the results of **every step** into it as each step is completed. Do not wait until the end. Record: the reproduction, the evidence, the cause in one sentence, every affected caller, the fix and the proof.
-
-If this task already has a report from another playbook, add a section there instead of creating a second file. The rules
-for reports are in `workflow.md`.
 
 ## Step 1: Reproduce it
 
@@ -61,9 +45,9 @@ Before you edit, search for everything that calls the broken code and every plac
 - If several callers are affected, fix the shared code once. One guard in the shared function is a smaller and safer
   change than a guard in every caller.
 - Input from outside is different. If a request can leave a value out, check it at the boundary, as in
-  `secure-coding.md`, and keep the shared code strict. A guard deep inside can stop the crash and still let bad data in.
+  `security.md`, and keep the shared code strict. A guard deep inside can stop the crash and still let bad data in.
 - If the ticket names one path and three others have the same flaw, fix all of them. The owner reported one symptom,
-  not one bug. If a fix would need the "ask the owner first" column of `risky-changes.md`, ask about that one.
+  not one bug. If a fix needs the owner's yes (`index.md` section 3), ask about that one.
 
 ## Step 5: Fix it
 
@@ -78,7 +62,7 @@ Before you edit, search for everything that calls the broken code and every plac
 1. The original reproduction no longer fails.
 2. The new test passes, and it failed before the fix.
 3. The check commands pass.
-4. Nearby behaviour still works. See `verification.md`.
+4. Nearby behaviour still works. See `workflow.md` step 5.
 
 ## Step 7: Record
 
@@ -102,6 +86,5 @@ Before you edit, search for everything that calls the broken code and every plac
 
 - **Flaky test.** Do not re-run until green. Run it repeatedly to get the failure rate, then find the cause. Flakiness
   often points to a real race.
-- **Slow code.** Measure first. Find the actual slow step with a profiler, query plan or timing, then fix that. See
-  `optimization.md` for repo-wide work.
+- **Slow code.** Measure first. Find the actual slow step with a profiler, query plan or timing, then fix that.
 - **Production problem.** See `release.md`. Do not connect to production.

@@ -1,8 +1,8 @@
 ---
 type: state
 status: template
+priority: 1
 read_when: Every session.
-then: progress.md
 ---
 
 # Project overview
@@ -13,14 +13,15 @@ then: progress.md
 
 ## What this is
 
-<Two or three sentences: what the product does, who it is for, and what problem it solves. This must agree with
-`project-description.md`.>
+<Two or three sentences: what the product does, who it is for, and what problem it solves.> <!-- The owner's words win. Change the purpose only when they change it. -->
 
 **Stage:** <idea / building / live with users>
 
 **Goals right now:** <the outcomes that matter most this month>
 
 **Not goals:** <what this project deliberately does not try to do>
+
+**Done looks like:** <how we will know it succeeded>
 
 ## Users and roles
 
@@ -54,6 +55,8 @@ no such command.
 | Test | `<command>` |
 | Build | `<command>` |
 | Migrate local database | `<command>` |
+
+**Skills in use:** <from `skills.md`>
 
 ## Environments
 

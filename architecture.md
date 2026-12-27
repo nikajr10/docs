@@ -33,7 +33,7 @@ Follow one important path through the system, such as a booking from click to da
 
 ## Data model
 
-<One table sheet per table, in the format of `backend.md` section 2.1, grouped by module. In an existing project, start with this short
+<One table sheet per table, in the format of `backend.md`, "The table sheet", grouped by module. In an existing project, start with this short
 list and add a sheet for each table you create or change.>
 
 | Table | Holds | Key relations |
@@ -46,7 +46,7 @@ list and add a sheet for each table you create or change.>
 
 **Swagger:** <address, locally>
 
-<The endpoint sheet (`backend.md` section 3.1) of what is being built now. Swagger holds the rest.>
+<The endpoint sheet (`backend.md`, "The endpoint sheet") of what is being built now. Swagger holds the rest.>
 
 ## Auth and permissions
 

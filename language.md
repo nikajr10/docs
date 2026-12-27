@@ -1,577 +1,534 @@
 ---
 type: standard
 priority: 2
-read_when: A new project, folder structure, naming or the choice of stack. Read Shared Standards and that stack's section.
+read_when: A new project, folder structure, naming, lint and type settings, or the choice of stack. Read Shared standards and that stack's section.
 ---
 
-# Languages & Frameworks Guide
+# Stack, structure and naming
 
-## Role
-Act as a senior full-stack engineer. Use this file as the coding standard for this repository. First find out which stack the project uses, then follow that stack's architecture, folder structure, and conventions. Check its "Do Not Forget" list and the Final Checklist before finishing any task. Work only on this codebase, locally. Never change production data or live systems.
+Where things go and what they are called. How to build them is in `backend.md`, `frontend.md`, `cms.md` and `security.md`.
 
-**Existing projects win.** What a project already does outranks everything in this file. These standards apply to new projects, and to new code where the project has no pattern of its own. Never move a project to TypeScript, a new library or a new structure because this file says so. Checklist items for tools the project does not have are Not Applicable.
+**Existing projects win.** What a project already does outranks everything in this file. These standards apply to new projects, and to new
+code where the project has no pattern of its own. Never move a project to TypeScript, a new library or a new structure because this file
+says so. Items for tools the project does not have are not applicable.
 
-## Stacks I Work With Most
-These are the stacks I use most often. **This is not a priority order.** A project can be in any language or framework, including ones not listed here.
+**Find it fast**
 
-| Stack | Usually Used For |
+| Looking for | Section |
 |---|---|
-| **NestJS + TypeORM** | Backend APIs, admin systems, business logic, databases |
-| **Next.js** | Websites, SEO pages, dashboards, full-stack frontend |
-| **React.js** | SPAs, admin panels,  dashboards, widgets, full-stack frontend, frontend-only prototypes |
-| **Node.js** | Scripts, small services, CLI tools, workers, webhooks |
-| **Python** | Fast learning, quick experiments, data/AI scripts, automation |
+| Which stack for a new project | 1 |
+| Repository layout, shared package | 2.1, 2.2 |
+| Versions, package manager, workspace file | 2.3 |
+| TypeScript and lint settings | 2.4, 2.5 |
+| Names, imports, env names, `.gitignore` | 2.6 to 2.9 |
+| NestJS and TypeORM | 3 |
+| Next.js | 4 |
+| React with Vite | 5 |
+| Node.js scripts and small services | 6 |
+| Python | 7 |
 
-**Which stack to use:**
-1. **Existing project:** use the stack it already has, even if it is not listed here. Never move a project to one of these stacks just because I use them more.
-2. **New project with a stack named in the brief:** use that stack.
-3. **New project with no stack named:** choose what best fits the project, and confirm the choice with me before building. These usual fits are a starting point, not a rule:
-   - Backend with database, auth, and roles → NestJS + TypeORM
-   - Public website, or SEO matters → Next.js
-   - Internal app with no SEO, frontend only → React.js (Vite)
-   - Small script, cron job, webhook, or one-off tool → Node.js
-   - Data, AI/ML, scraping, idea testing, or learning → Python
+## 1. Which stack
 
-**If the project uses a stack not listed here:** apply the Shared Standards, then use that language's own conventions and standard tools for naming, structure, linting, formatting, and testing.
-
-## Shared Standards (All Stacks)
-
-### Code Quality
-- TypeScript in all JS stacks with **strict mode on**. Avoid `any`.
-- ESLint + Prettier for JS/TS. Ruff + Black for Python.
-- Small functions, clear names, one job per file. No dead or commented-out code.
-- Prefer simple, readable code over clever code.
-
-### Naming
-| Item | Style | Example |
-|---|---|---|
-| Files & folders (JS/TS) | kebab-case | `booking-status.enum.ts` |
-| Classes, components, types | PascalCase | `BookingService`, `BookingCard` |
-| Variables & functions | camelCase | `getBookings`, `isLoading` |
-| Constants & env variables | UPPER_SNAKE_CASE | `MAX_PAGE_SIZE`, `DATABASE_URL` |
-| Database tables & columns | snake_case | `booking_items`, `created_at` |
-| Python files & functions | snake_case | `load_data.py`, `get_bookings` |
-| React hooks | camelCase starting with `use` | `useBookings` |
-
-### Environment & Secrets
-- All config lives in `.env`. Commit only `.env.example` with keys and no values.
-- Validate env variables when the app starts. Fail early if any are missing.
-- Never hard-code keys, passwords, tokens, or production URLs.
-- Use separate env files/values for development, staging, and production.
-
-### Package Manager & Versions
-- One package manager per project (`pnpm` preferred, or follow the existing lockfile). Never commit two lockfiles.
-- Pin the Node version (`.nvmrc` + `engines` in `package.json`) and the Python version.
-
-### Git
-Agents work on the `njr` branch and follow `index.md`. The branches below are how the repository itself is organised.
-- Small commits with prefixes: `feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`.
-- Branches: `main` (production), `dev` (staging), `feature/...`, `fix/...`.
-- `.gitignore` covers `node_modules`, `.env`, `dist`, `build`, `.next`, `.venv`, `__pycache__`, `.DS_Store`.
-
-### Errors, Logging & Data
-- Never swallow errors. Log useful context.
-- Never log passwords, tokens, OTPs, or full card/ID numbers.
-- Store dates in **UTC**. Convert only for display (`Asia/Kathmandu`, `Europe/London`).
-- Store money as `decimal` or integer minor units (paisa/pence), never floating point.
-
-### API Contract, Tables and Swagger
-See `backend.md`. It decides addresses, payloads, response shapes, tables and API documentation for every stack.
-
----
-
-## NestJS + TypeORM
-
-### What I Use
-| Area | Tool |
+| Stack | Usually for |
 |---|---|
-| Framework | NestJS + Nest CLI |
-| ORM | TypeORM (`@nestjs/typeorm`) |
-| Database | PostgreSQL (default), MySQL if required |
-| Config | `@nestjs/config` with schema validation (Joi) |
-| Validation | `class-validator`, `class-transformer` |
-| Auth | Passport + JWT, argon2 or bcrypt for hashing |
-| API docs | Swagger (`@nestjs/swagger`) |
-| Security | Helmet, Throttler (rate limit), CORS allowlist |
-| Testing | Jest (unit), Supertest (e2e) |
-| DB client | DBeaver on macOS |
+| **NestJS + TypeORM + PostgreSQL** | APIs with a database, login and roles |
+| **Next.js** | Public websites, everything that needs SEO |
+| **React with Vite** | CMS, admin panels, dashboards behind a login, prototypes |
+| **Node.js** | Scripts, small services, command line tools, workers, webhooks |
+| **Python** | Data, AI, scraping, automation, learning |
 
-### Architecture
-**Modular, layered architecture.** Each feature is its own module.
+This is what the owner uses most, not an order of priority. A project can be in any language.
 
-| Layer | Job |
-|---|---|
-| **Controller** | Receives HTTP requests, applies guards, validates DTOs, calls the service. No business logic. |
-| **Service** | All business logic, rules, ownership checks, and transactions. |
-| **Repository / Entity** | Database access through TypeORM. Entities describe tables. |
-| **DTO** | Shapes and validates input (create, update, query) and output (response DTOs). |
-| **Common** | Shared guards, decorators, filters, interceptors, pipes, enums. |
+1. **Existing project:** its own stack, also if it is not in this list.
+2. **New project, stack named in the brief:** that one.
+3. **New project, nothing named:** choose the best fit from the table, and get the owner's yes before building.
+4. **A stack that is not here:** apply section 2, then that language's own conventions and standard tools.
 
-**Request flow:** Request → Middleware → Guard (auth/roles) → Pipe (validation) → Controller → Service → Repository → Database → Interceptor (response shape) → Response. Errors go through the global exception filter.
+## 2. Shared standards
 
-### Folder Structure
-```
-project-root/
-├── src/
-│   ├── main.ts                  # app bootstrap, global pipes, helmet, CORS, prefix
-│   ├── app.module.ts            # root module, imports all feature modules
-│   ├── config/                  # env validation, database config, app config
-│   ├── common/
-│   │   ├── decorators/          # @Roles, @CurrentUser, @Public
-│   │   ├── guards/              # JwtAuthGuard, RolesGuard
-│   │   ├── filters/             # global exception filter
-│   │   ├── interceptors/        # response transform, logging
-│   │   ├── pipes/
-│   │   ├── dto/                 # pagination DTO, shared DTOs
-│   │   ├── enums/
-│   │   └── utils/
-│   ├── database/
-│   │   ├── data-source.ts       # used by the TypeORM CLI for migrations
-│   │   ├── migrations/
-│   │   └── seeds/
-│   └── modules/
-│       ├── auth/
-│       ├── users/
-│       └── bookings/
-│           ├── dto/             # create, update, query, response DTOs
-│           ├── entities/        # booking.entity.ts
-│           ├── bookings.controller.ts
-│           ├── bookings.service.ts
-│           ├── bookings.module.ts
-│           └── bookings.service.spec.ts
-├── test/                        # e2e tests
-├── .env.example
-├── nest-cli.json
-├── tsconfig.json
-└── package.json
-```
+### 2.1 One repository
 
-### Conventions
-- One module per feature. Modules export only what other modules need.
-- Global prefix `api` with URI versioning: `enableVersioning({ type: VersioningType.URI })`. Together they make `/api/v1`.
-- Global ValidationPipe with whitelist, reject unknown fields, and transform enabled.
-- Every input has a DTO. Update DTOs extend the create DTO as partial.
-- Responses never return raw entities with sensitive fields. Use response DTOs.
-- Entities use UUID primary keys, `created_at` / `updated_at` columns, and soft delete where records must be kept.
-- Status and role columns use enums.
-- Migration scripts in `package.json`: generate, run, revert.
+Default for a project with an API, a site and a CMS: one repository, one `pnpm` workspace. One change that touches all three is one commit.
 
-### Do Not Forget
-- **`synchronize: false`**, also locally. Always use **migrations**, and review each generated migration before running it.
-- Keep `data-source.ts` separate from the Nest module config.
-- **Ownership checks** in services, so users can only reach their own records (prevents IDOR).
-- **Guards** on every protected route. Mark public routes clearly.
-- **Indexes** on foreign keys and filter/search columns. **Unique constraints** where duplicates are not allowed.
-- **Transactions** for any multi-step write.
-- **Avoid N+1 queries.** Load relations deliberately; don't make everything eager.
-- **Always use query parameters** in QueryBuilder. Never build SQL with string concatenation.
-- Set `onDelete` behaviour on relations.
-- TypeORM returns `decimal` as a string. Convert carefully.
-- **Pagination with a capped limit** (max 100).
-- **Global exception filter** with clean errors and no stack traces in production.
-- Hash passwords. Never select the password column by default.
-- Rate-limit login, OTP, and password reset.
-- Health check endpoint and graceful shutdown hooks.
-- Swagger on every endpoint, in ascending order (`backend.md` section 5). Only in dev/staging, or protected in production.
-
----
-
-## Next.js
-
-### What I Use
-| Area | Tool |
-|---|---|
-| Framework | Next.js (App Router) + TypeScript |
-| Styling | Tailwind CSS |
-| Components | shadcn/ui (Radix), inspiration from 21st.dev |
-| Icons | lucide-react |
-| Forms | react-hook-form + zod |
-| Server data | Server Components with fetch caching |
-| Client data | TanStack Query (React Query) with custom hooks |
-| Client state | Zustand (only when needed) |
-| Animation | Framer Motion (light use) |
-| Images & fonts | `next/image`, `next/font` |
-| SEO | Metadata API, sitemap, robots, JSON-LD |
-
-### Architecture
-**Server-first, feature-based architecture.**
-
-| Layer | Job |
-|---|---|
-| **app/ (routes)** | Pages, layouts, loading/error states, route groups. Thin; mostly composes sections. |
-| **Server Components** | Default. Fetch data on the server, render HTML, good for SEO and speed. |
-| **Client Components** | Only for interactivity (state, effects, events, browser APIs). |
-| **features/** | Feature logic: components, hooks, API functions, types, schemas. |
-| **components/** | Shared UI (buttons, cards), layout (navbar, footer), page sections. |
-| **lib/** | API client, query client, query keys, utilities, constants. |
-| **Server Actions / Route Handlers** | Form submits and small backend tasks. Validate input and check auth inside them. |
-
-**Data rule:** Server Components fetch directly on the server. Client components use **React Query custom hooks**. They never call fetch/axios directly.
-
-### Folder Structure
-```
-project-root/
-├── public/                      # static files, favicon, og images
-├── src/
-│   ├── app/
-│   │   ├── (marketing)/         # public pages: home, about, services, contact
-│   │   ├── (auth)/              # login, register
-│   │   ├── (dashboard)/         # protected pages
-│   │   ├── api/                 # route handlers
-│   │   ├── layout.tsx           # root layout, fonts, providers
-│   │   ├── page.tsx
-│   │   ├── loading.tsx
-│   │   ├── error.tsx
-│   │   ├── not-found.tsx
-│   │   ├── sitemap.ts
-│   │   └── robots.ts
-│   ├── components/
-│   │   ├── ui/                  # shadcn base components
-│   │   ├── layout/              # navbar, footer, sidebar
-│   │   ├── sections/            # hero, features, pricing, faq, cta
-│   │   └── common/              # shared small components
-│   ├── features/
-│   │   └── bookings/
-│   │       ├── api/             # API functions
-│   │       ├── hooks/           # React Query hooks
-│   │       ├── components/
-│   │       ├── schemas/         # zod schemas
-│   │       └── types.ts
-│   ├── hooks/                   # shared non-API hooks
-│   ├── lib/                     # api client, query client, query keys, utils
-│   ├── providers/               # QueryClientProvider, theme provider
-│   ├── store/
-│   ├── styles/
-│   ├── types/
-│   └── middleware.ts            # auth redirects
-├── .env.example
-├── next.config.ts
-├── tailwind.config.ts
-├── tsconfig.json
-└── package.json
-```
-
-### Conventions
-- Route groups in brackets organise pages without changing URLs.
-- `"use client"` only at the smallest component that needs it, never on whole pages without reason.
-- Each important route has `loading`, `error`, and `not-found` handling.
-- Page sections live in `components/sections`, so pages stay short and readable.
-- Design tokens (colours, fonts, spacing) live in one place (Tailwind config / CSS variables).
-
-### Do Not Forget
-- **Server Components by default.**
-- **No secrets in client code.** Only `NEXT_PUBLIC_` variables reach the browser.
-- **Metadata on every page:** title, description, canonical URL, and Open Graph image.
-- **sitemap.ts, robots.ts, and JSON-LD structured data** for SEO sites.
-- **`next/image`** with proper sizes. Priority only on the hero image. Allow remote image domains in config.
-- **`next/font`** to avoid layout shift.
-- **Decide caching per route:** static, revalidate on a timer, or no-store.
-- **Validate Server Action and Route Handler input** with zod, and check auth inside them.
-- Middleware handles redirects, but **real permission checks happen on the server/backend**.
-- **Avoid hydration errors:** no random values, current time, or `window` during server render.
-- **React Query + custom hooks** for all client-side API calls, with central query keys and invalidation after mutations.
-- **Performance targets:** LCP < 2.5s, CLS < 0.1, INP < 200ms.
-- Run a production build before deploying.
-- For VPS deploys: standalone output, PM2 or Docker, Nginx reverse proxy, correct `PORT`.
-
----
-
-## React.js
-
-### What I Use
-| Area | Tool |
-|---|---|
-| Build tool | Vite + TypeScript |
-| Routing | React Router |
-| Styling | Tailwind CSS + shadcn/ui |
-| **API / server state** | **TanStack Query (React Query) – required for all API calls** |
-| HTTP client | Axios instance with interceptors |
-| Client state | Zustand (Context for small apps) |
-| Forms | react-hook-form + zod |
-| Tables | TanStack Table |
-| Charts | Recharts |
-| Testing | Vitest + React Testing Library |
-| Mocking | MSW or mock data inside API functions |
-
-### Architecture
-**Feature-based architecture with a strict API layer.**
-
-| Layer | Job |
-|---|---|
-| **Pages** | One per route. Compose feature components. No API logic. |
-| **Feature components** | UI for a feature. Use custom hooks only. |
-| **Custom hooks (React Query)** | Wrap every API call: `useQuery` for reading, `useMutation` for create/update/delete. Handle cache invalidation. |
-| **API functions** | Plain functions that call the backend through the axios instance. One file per feature. |
-| **Axios instance** | Base URL, credentials, timeout, interceptors (auth, 401 handling, errors). |
-| **Query keys** | All keys defined in one central file. |
-| **Store** | Only true client state (UI, theme). Filters live in the address. Never server data. |
-
-**API flow:** Component → custom hook → React Query → API function → axios instance → backend.
-Components **never** call axios/fetch directly and **never** fetch inside `useEffect`.
-
-### Folder Structure
-```
-project-root/
-├── public/
-├── src/
-│   ├── main.tsx                 # app entry, providers
-│   ├── App.tsx
-│   ├── routes/                  # route config, protected routes
-│   ├── pages/                   # one page per route
-│   ├── layouts/                 # main layout, dashboard layout, auth layout
-│   ├── components/
-│   │   ├── ui/                  # shadcn base components
-│   │   └── common/              # shared components (loader, empty state, error state)
-│   ├── features/
-│   │   └── bookings/
-│   │       ├── api/             # bookings API functions
-│   │       ├── hooks/           # useBookings, useBooking, useCreateBooking ...
-│   │       ├── components/
-│   │       ├── schemas/         # zod schemas for forms
-│   │       └── types.ts
-│   ├── hooks/                   # shared hooks: useDebounce, useAuth, usePagination
-│   ├── lib/
-│   │   ├── axios.ts             # axios instance + interceptors
-│   │   ├── query-client.ts      # QueryClient defaults
-│   │   ├── query-keys.ts        # all query keys
-│   │   └── utils.ts
-│   ├── providers/               # QueryClientProvider, theme, auth
-│   ├── store/                   # Zustand stores
-│   ├── mocks/                   # mock data / MSW handlers for prototypes
-│   ├── types/
-│   └── styles/
-├── .env.example
-├── vite.config.ts
-├── tailwind.config.ts
-├── tsconfig.json
-└── package.json
-```
-
-### Conventions
-- One custom hook per API action, named clearly (`useBookings`, `useBooking`, `useCreateBooking`, `useUpdateBooking`, `useDeleteBooking`).
-- QueryClient defaults: sensible stale time, one retry, no refetch on window focus unless needed.
-- React Query Devtools enabled in development.
-- Path alias `@/` for imports from `src`.
-- Shared loading, empty, and error components reused on every data screen.
-
-### Do Not Forget
-- **Every API call goes through React Query and a custom hook.** No exceptions.
-- **Never copy server data into `useState`.** React Query is the source of truth.
-- **Invalidate related queries after every mutation**, so lists refresh automatically.
-- **Use `enabled`** for queries that depend on an ID or a filter value.
-- Pagination uses keep-previous-data. Infinite scroll uses infinite queries.
-- Optimistic updates only where they clearly improve UX, with rollback on error.
-- **Disable submit buttons while a mutation is pending**, to prevent double submits.
-- **Loading, empty, and error states** on every data screen.
-- Follow the hook rules: call hooks only at the top level, and names start with `use`.
-- **List keys** use stable IDs, not array index.
-- Clean up effects (timers, listeners) and keep dependency arrays correct.
-- Protected routes are for UX only. **Real permission checks happen in the backend.**
-- Avoid storing tokens in localStorage. Prefer HttpOnly cookies.
-- `VITE_` variables are public. **No secrets in the frontend.**
-- Lazy-load routes in large apps.
-- Memoize only when there is a real performance problem.
-- Accessibility: labels, keyboard navigation, focus states, alt text.
-- For prototypes, mock data lives inside API functions or MSW, so hooks and components don't change when the real API arrives.
-- SPA on a server: Nginx must fall back to `index.html`.
-
----
-
-## Node.js
-
-### What I Use
-| Area | Tool |
-|---|---|
-| Runtime | Node.js LTS |
-| Language | TypeScript (`tsx` to run in dev, `tsc` to build) |
-| Small APIs | Express or Fastify |
-| Validation | zod |
-| Env | dotenv or Node's built-in env file support, validated with zod |
-| HTTP client | Native fetch with timeouts |
-| Jobs & queues | node-cron, BullMQ + Redis |
-| Logging | pino |
-| Process manager | PM2 |
-| Testing | Vitest or Jest |
-
-### Architecture
-**Layered service architecture** (for small APIs, workers, and webhooks).
-
-| Layer | Job |
-|---|---|
-| **Routes** | Map URLs to controllers. |
-| **Controllers** | Read the request, validate with zod, call the service, send the response. |
-| **Services** | Business logic. No request/response objects here. |
-| **Repositories / clients** | Database queries and external API calls. |
-| **Middlewares** | Auth, error handler, request logging, rate limiting. |
-| **Jobs / workers** | Background and scheduled tasks. |
-| **Config** | Validated env and constants. |
-
-For **scripts and CLI tools**, keep a simple structure: entry file, `lib` helpers, config, and output folder.
-
-### Folder Structure
-```
-project-root/
-├── src/
-│   ├── index.ts                 # entry: start server or worker
-│   ├── app.ts                   # app setup, middlewares, routes
-│   ├── config/                  # env validation, constants
-│   ├── routes/
-│   ├── controllers/
-│   ├── services/
-│   ├── repositories/            # db queries
-│   ├── clients/                 # external API clients
-│   ├── middlewares/             # auth, error handler, logger, rate limit
-│   ├── jobs/                    # cron jobs, queue workers
-│   ├── schemas/                 # zod schemas
-│   ├── utils/
-│   └── types/
-├── scripts/                     # one-off scripts
-├── tests/
-├── .env.example
-├── .nvmrc
-├── ecosystem.config.js          # PM2 config
-├── tsconfig.json
-└── package.json
-```
-
-### Conventions
-- Choose ES Modules or CommonJS once per project and stay consistent.
-- Use `async/await`, not callback chains.
-- One central error handler middleware.
-- Structured JSON logs (pino) with a request ID.
-
-### Do Not Forget
-- **Use LTS Node** and pin the version.
-- **Always await promises** and handle errors.
-- Catch errors per request, so one bad request cannot end the process. For **unhandled rejections and uncaught exceptions** outside a request, log them and exit cleanly.
-- **Graceful shutdown** on SIGTERM/SIGINT: close the server, DB, and queues.
-- **Timeouts on all external HTTP calls.**
-- **Don't block the event loop.** No heavy sync work or sync file reads in request handlers.
-- **Stream large files** instead of loading them fully into memory.
-- Build file paths safely, and never trust user input in paths.
-- **Webhooks:** verify signatures, respond fast, process in the background, and make processing idempotent.
-- Validate every request body, query, and param with zod.
-- Run dependency audits regularly.
-- **PM2:** ecosystem file, save the process list, and enable startup on VPS reboot.
-
----
-
-## Python
-
-### What I Use
-| Area | Tool |
-|---|---|
-| Version | Python 3.11+ |
-| Environment | `venv` or `uv` |
-| Dependencies | `requirements.txt` or `pyproject.toml` |
-| APIs | FastAPI + Uvicorn |
-| Validation & models | Pydantic |
-| Data | pandas, numpy |
-| HTTP | httpx or requests |
-| AI / LLM | Official SDKs (Anthropic, OpenAI); frameworks only if needed |
-| Scraping | BeautifulSoup, Playwright |
-| Notebooks | Jupyter (inside VS Code) |
-| Lint & format | Ruff, Black |
-| Testing | pytest |
-
-### Architecture
-Two modes, depending on the goal:
-
-**A. Learning / experiments:** a simple, flat structure. One concept per file or notebook, with short notes on what was learned.
-
-**B. Small app or API (FastAPI):** a layered structure.
-
-| Layer | Job |
-|---|---|
-| **Routers** | API endpoints, grouped by feature. |
-| **Schemas** | Pydantic models for request/response validation. |
-| **Services** | Business logic. |
-| **Models / DB** | Database models and session handling. |
-| **Core** | Config, settings, security, logging. |
-
-### Folder Structure
-
-**Learning / experiments**
-```
-python-learning/
-├── .venv/
-├── basics/                      # variables, loops, functions, classes
-├── data/                        # pandas, csv, json practice
-├── api/                         # requests/httpx practice
-├── ai/                          # LLM SDK experiments
-├── notebooks/
-├── notes.md                     # what I learned, simple explanations
-├── requirements.txt
-└── .gitignore
-```
-
-**Small app / FastAPI**
-```
-project-root/
-├── app/
-│   ├── main.py                  # FastAPI app, routers included
-│   ├── core/                    # config, settings, security, logging
-│   ├── routers/                 # bookings.py, users.py
-│   ├── schemas/                 # Pydantic models
-│   ├── services/
-│   ├── models/                  # DB models
-│   ├── db/                      # session, base, migrations (Alembic)
-│   └── utils/
-├── scripts/
-├── tests/
-├── .env.example
-├── requirements.txt / pyproject.toml
+```text
+project/
+├── backend/                 # NestJS API
+├── frontend/                # Next.js site
+├── cms/                     # React + Vite
+├── packages/
+│   └── shared/              # what two or more of them need (2.2)
+├── docs/                    # this folder
+├── .github/workflows/ci.yml
+├── compose.dev.yaml         # local database and mailbox
+├── compose.yaml, Dockerfile, .dockerignore, db-init.sh, deploy.sh, backup.sh, server-setup.sh    # release.md
+├── package.json             # scripts for all, "packageManager", "engines"
+├── pnpm-workspace.yaml, pnpm-lock.yaml, turbo.json
+├── tsconfig.base.json, eslint.config.mjs, .prettierrc
+├── .nvmrc, .gitignore, .env.example
 └── README.md
 ```
 
-### Conventions
-- Follow PEP 8 with snake_case functions and PascalCase classes.
-- Type hints on all functions.
-- Settings loaded from env through Pydantic settings.
-- Runnable scripts use a main entry guard.
-- Use `pathlib` for file paths.
+- One app only (a small site without its own API): the app is the root, without `packages/`.
+- Separate repositories only when separate teams release at different times.
+- **Turborepo** builds shared packages first and skips what did not change. With two apps or fewer, `pnpm -r build` is enough.
+- Ports are fixed per project and written in `overview.md`: API 8000, site 3000, CMS 5173, database 5436. A second project takes 8100, 3100
+  and so on, or one answers for the other.
 
-### macOS Setup Reminder
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+### 2.2 The shared package
+
+| Belongs in it | Does not |
+|---|---|
+| The section registry of the CMS, picture shapes (`cms.md`) | Components |
+| Types of requests and answers, when they are not generated from Swagger | Entities and anything with TypeORM |
+| Fixed lists: statuses, roles, permissions, `seo_type` | Secrets, env values |
+| Pure functions that both sides must agree on: price, slug, dates | Code that only one app uses |
+
+```json
+{
+  "name": "@shop/shared",
+  "private": true,
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": "~6.0.0" }
+}
 ```
 
-### Do Not Forget
-- **Always use a virtual environment.** Never install packages into the macOS system Python.
-- Activate the environment before running anything. Keep dependencies saved and updated.
-- Add `.venv`, `.env`, and `__pycache__` to `.gitignore`.
-- **Read and write files with UTF-8 encoding** (important for Nepali/Devanagari text).
-- **Never build SQL with f-strings.** Use parameters.
-- **Timeouts on network requests.**
-- Keep experiments separate from real project code.
-- When learning, explain each new concept simply with a small working example and a note in `notes.md`.
-- Use Alembic for database migrations in real apps.
+- Built to `dist` and imported as `@shop/shared`. All three apps build with it (tested with Nest 12, Next.js 16.5 and Vite 8).
+- No dependencies, except a schema library that all sides use.
+- **One source for the types of the API.** Either generated from Swagger (`backend.md`, "A typed client from the docs") or written here. Not
+  both.
 
----
+### 2.3 Versions and packages
 
-## Final Checklist (Before Finishing Any Task)
-- [ ] The project's stack followed (or a new project's stack confirmed)
-- [ ] Folder structure and naming follow the project, then this guide
-- [ ] Strict typing used where the language supports it (TypeScript strict, Python type hints)
-- [ ] All inputs validated (DTO / zod / Pydantic, or the stack's equivalent)
-- [ ] Auth and permission checks done on the server
-- [ ] No secrets in code or frontend bundles; `.env.example` updated
-- [ ] Errors handled cleanly; no stack traces leaked
-- [ ] Frontend API calls use React Query custom hooks (React and Next.js projects)
-- [ ] Loading, empty, and error states in the UI
-- [ ] Database changes done through migrations
-- [ ] Lint, format, type check, and tests pass
-- [ ] Production build works
-- [ ] README / setup notes updated if anything changed
+- **`pnpm`**, or what the lockfile of the project says. One lockfile, never two.
+- Pinned: Node in `.nvmrc` and `engines`, pnpm in `packageManager`, all packages by the lockfile. Install in CI with `--frozen-lockfile`.
+- Node: a version marked LTS (24 or 26 at the end of 2026). The same in `.nvmrc`, CI and Docker.
+- Look at the **installed** version in `package.json` before writing code for a library. Models remember old ones. Changes that often go
+  wrong:
 
-## Rules
-- The listed stacks are the ones I use most, not a priority order. A project can be in any language.
-- Match the existing project's structure, naming, and style before applying this guide.
-- Ask before changing the framework, database, or major packages.
-- Don't add a new package if the current stack already solves the problem.
-- Keep code simple, readable, and consistent.
-- Explain things in simple language, with steps for macOS and DBeaver where relevant.
-- Do not invent results. Mark anything unconfirmed as **Needs Verification**.
-- Never touch production data, real credentials, or live systems without approval.
+| Library | Old habit | Now |
+|---|---|---|
+| Next.js 16 | `middleware.ts`, `params.slug`, `priority` on images, `dynamic = '...'` | `proxy.ts`, `await params`, `loading="eager"` with `fetchPriority="high"`, `cacheComponents` with `'use cache'` |
+| Tailwind 4 | `tailwind.config.ts`, `@tailwind base` | `@import 'tailwindcss'` and `@theme` in the CSS. No config file |
+| TypeORM 1 | `where: { x: null }`, `relations: ['a']`, `getRepository()` | `IsNull()`, `relations: { a: true }`, `dataSource.getRepository()` |
+| NestJS 12 | Webpack and Jest by default | ES modules inside, Vitest for new ESM projects. CommonJS projects go on working |
+| Framer Motion | `framer-motion` | `motion`, imported from `motion/react` |
+| React Router | `react-router-dom` | `react-router` |
+| PostgreSQL 18 in Docker | Volume on `/var/lib/postgresql/data` | `/var/lib/postgresql` |
+
+- TypeScript 7 is out, but tools that read the compiler may lag behind. The Nest 12 tools need TypeScript 6: stay on what the framework
+  names.
+- Before adding a package: `security.md`, "Packages and CI".
+
+`pnpm-workspace.yaml`:
+
+```yaml
+packages: [backend, cms, frontend, packages/*]
+minimumReleaseAge: 10080   # 7 days, in minutes. Most poisoned releases are found sooner
+allowBuilds:               # only these may run install scripts. Decide each one by name
+  '@nestjs/core': false
+  esbuild: false
+  sharp: false
+```
+
+### 2.4 TypeScript
+
+`tsconfig.base.json`, extended by each app:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "skipLibCheck": true
+  }
+}
+```
+
+- `noUncheckedIndexedAccess`: `list[0]` may be `undefined`, and the compiler says so. This finds real bugs.
+- NestJS adds `experimentalDecorators`, `emitDecoratorMetadata` and `"strictPropertyInitialization": false` (for entities and DTOs).
+- An old project becomes strict folder by folder, not in one commit.
+- `any` is forbidden. What comes from outside is `unknown` until it is checked.
+
+### 2.5 Lint and format
+
+One `eslint.config.mjs` in the root. Run on the sample project with ESLint 10 and typescript-eslint 8:
+
+```js
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  { ignores: ['**/dist', '**/.next', '**/coverage', '**/next-env.d.ts'] },
+  js.configs.recommended,
+  tseslint.configs.recommendedTypeChecked,
+  { languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
+  { files: ['**/*.{js,mjs}'], extends: [tseslint.configs.disableTypeChecked] },
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-floating-promises': 'error', // a forgotten await loses the error
+      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error', // a new status must be handled everywhere
+      'no-await-in-loop': 'error', // a query or a call in a loop. Use one query or Promise.all, or disable the line with the reason
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+      eqeqeq: ['error', 'smart'],
+    },
+  },
+  { files: ['frontend/**', 'cms/**'], rules: { 'no-restricted-imports': ['error', { patterns: ['**/backend/**', '@/features/*/*/**'] }] } },
+  { files: ['**/*.spec.ts', '**/scripts/**', '**/seeds/**', '**/migrations/**'], rules: { 'no-await-in-loop': 'off', 'no-console': 'off' } },
+);
+```
+
+- It found the query in a loop by itself: `no-await-in-loop`. Where a loop is right (batches one after the other), disable the one line and
+  say why.
+- React apps add `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`.
+- Oxlint comes with new Nest 12 projects. It is much faster. Keep it if `no-floating-promises` runs with it, else ESLint.
+- **Prettier** formats: `{ "singleQuote": true, "printWidth": 120 }`. Nobody discusses format, and a format change is its own commit.
+- Zero warnings. A rule that is always ignored is removed, or it hides the real ones.
+
+### 2.6 Names
+
+| Item | Style | Example |
+|---|---|---|
+| Files and folders (JS, TS) | kebab-case | `booking-form.tsx`, `date-range.ts` |
+| Nest files | Name and role | `bookings.service.ts`, `create-booking.dto.ts`, `booking.entity.ts` |
+| Classes, components, types | PascalCase | `BookingService`, `BookingCard` |
+| Variables, functions, JSON fields | camelCase | `getBookings`, `departsAt` |
+| Yes or no | `is`, `has`, `can` | `isActive`, `hasSeats`, `canEdit` |
+| Hooks | `use` | `useBookings`, `useCreateBooking` |
+| Constants, env values | UPPER_SNAKE_CASE | `MAX_PAGE_SIZE`, `DATABASE_URL` |
+| Tables, columns | snake_case, tables in the plural | `booking_items`, `created_at` |
+| Addresses of the API | kebab-case, plural | `/api/v1/tour-packages` |
+| Fixed values in data | snake_case text | `pending_payment` |
+| Python files, functions | snake_case | `load_data.py`, `get_bookings` |
+| Migrations | Verb and subject | `AddStatusToBookings` |
+
+- One word for one thing, in the table, the API, the CMS and the site. Not `trip`, `tour` and `package` for the same.
+- Units in the name: `timeoutMs`, `sizeBytes`, `priceMinor`.
+- No `utils.ts` with everything. `lib/dates.ts`, `lib/money.ts`.
+
+### 2.7 Imports
+
+- `@/` stands for the `src` of the app, in the site and the CMS. Neighbours in the same feature use `./`.
+- Direction: pages -> features -> shared parts -> lib. Never back, and never from the inside of one feature into another.
+- An app never imports from another app. What both need goes into `packages/shared`.
+- No `index.ts` that only exports a folder again: it causes circles, slows the build, and puts too much into the bundle. The one of a
+  package is the exception.
+- Order: outside packages, `@/`, `./`. The formatter does it.
+
+### 2.8 Env names
+
+| Name | Where | What |
+|---|---|---|
+| `NODE_ENV` | All | How it runs: `production` in every deployed copy. From the real environment (image, script), never from `.env` |
+| `APP_ENV` | API | Where it runs: `local`, `staging`, `production` |
+| `PORT` | API, site | |
+| `DATABASE_URL` | API | Deployed: the user `app_user`. Only the migration step gets the address of the owner of the tables, under the same name |
+| `FRONTEND_URL`, `CMS_URL` | API | Origins, for CORS and links in emails |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL` | Site | Public, fixed at build time |
+| `API_INTERNAL_URL` | Site, on the server | The short way to the API inside the same machine |
+| `SITE_INTERNAL_URL` | API | The short way to the site, for "refresh this page" |
+| `INTERNAL_API_TOKEN` | API and site | The same value on both sides. **The API does not start without it.** The site needs it during the build too |
+| `REVALIDATE_SECRET` | API and site | The same value on both sides |
+| `FILE_LINK_SECRET` | API | Signs download links. Required. There is no `SESSION_SECRET`: the cookie holds a random token |
+| `BUSINESS_TIME_ZONE` | API | Required, such as `Asia/Kathmandu` |
+| `FIELD_KEYS` | API | Only with encrypted columns |
+| `VITE_API_URL`, `VITE_SITE_URL` | CMS | Public, fixed at build time |
+
+- Addresses are **origins**: `https://api.example.com`, without a path and without a slash at the end.
+- Name by what it is, not by the supplier, when it can change: `SMTP_URL`, not `GMAIL_URL`. Times and sizes with the unit: `DRAIN_MS`.
+- The full list with the checks: `backend.md`, "Env variables". The rules per environment: `release.md`, "Branches, environments and config".
+
+### 2.9 `.gitignore`
+
+```text
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+*.log
+.DS_Store
+test-results/
+playwright-report/
+
+# Secrets. Only the examples are committed
+.env
+.env.*
+!.env.example
+
+# Runtime data, by full path. A bare "uploads/" also hides backend/src/modules/uploads
+/backend/uploads/
+/backend/private/
+
+# Written by deploy.sh on the server
+/current
+/deploys.log
+/shop-active.conf
+/.deploy.lock
+
+# Made by Next.js
+next-env.d.ts
+```
+
+Afterwards `git status --ignored --short` shows what is hidden. Look for source folders in it: a bare `uploads/`, `docs/`, `lib/` or `build/`
+also hides folders with that name deeper down.
+
+### 2.10 Git
+
+- Work on `njr`. `main` is what is live or about to be. How to commit: `workflow.md` step 4. Who merges and tags: `release.md`.
+- Never in git: secrets, dumps, uploads, build output, videos over 5 MB.
+
+### 2.11 Always
+
+- Errors are handled or passed on, never swallowed.
+- Times in UTC, shown in the zone of the business. Money as `numeric` or whole minor units, never a float.
+- API contract, tables, Swagger: `backend.md` decides, for every stack.
+
+## 3. NestJS + TypeORM
+
+| Area | Tool |
+|---|---|
+| Database | PostgreSQL |
+| Settings | `@nestjs/config` with a schema (Joi 18 or zod) that stops the start |
+| Input | `class-validator`, `class-transformer` |
+| Login | **Server sessions in an `HttpOnly` cookie, passwords with argon2id** (`security.md`, "Login") |
+| API docs | `@nestjs/swagger` |
+| Protection | `helmet`, `@nestjs/throttler`, CORS with exact origins |
+| Logs | pino |
+| Tests | Vitest or Jest, as the project was made, with Supertest and a real PostgreSQL |
+
+```text
+backend/
+├── src/
+│   ├── main.ts                  # start only
+│   ├── setup-app.ts             # pipes, filters, prefix, version, CORS: main.ts and the tests use it
+│   ├── app.module.ts
+│   ├── config/                  # env.ts
+│   ├── common/
+│   │   ├── access/              # AccessGuard, @Public, @Roles, @CurrentUser
+│   │   ├── errors/              # error classes, the one filter
+│   │   ├── lists/               # page and limit DTO, the list query
+│   │   ├── http.ts              # calling other services
+│   │   └── correlation.ts
+│   ├── database/
+│   │   ├── data-source.ts       # for the TypeORM command line. Same options as the app
+│   │   ├── migrations/
+│   │   └── seeds/
+│   └── modules/
+│       ├── auth/  users/  uploads/  seo/  jobs/
+│       └── bookings/
+│           ├── dto/             # create, update, list query, response
+│           ├── entities/        # booking.entity.ts
+│           ├── bookings.controller.ts
+│           ├── bookings-public.controller.ts
+│           ├── bookings.service.ts
+│           ├── booking-price.ts # pure rules, with a test beside it
+│           ├── booking-price.spec.ts
+│           └── bookings.module.ts
+├── test/                        # API tests, builders
+├── .env.example
+├── nest-cli.json, tsconfig.json
+└── package.json
+```
+
+- Request: middleware -> guard -> pipe -> controller -> service -> database -> interceptor -> answer. Errors go through the one filter.
+- **One global `AccessGuard`.** Every route is closed. `@Public()` opens one, `@Roles('admin')` names who may enter. No guard per
+  controller that somebody can forget.
+- Prefix `api` and version `1` give `/api/v1`.
+- Scripts in `package.json`: `migration:generate`, `migration:run`, `migration:revert`, `migration:check`.
+- Status and role columns are `varchar(20)` with a `CHECK` and one `as const` list in the code, not a database enum (`backend.md`, "Types").
+- The rest: `backend.md`, "How the code is organised", "TypeORM traps" and "Start, settings, stop".
+
+## 4. Next.js
+
+| Area | Tool |
+|---|---|
+| Router | App Router |
+| Look | Tailwind CSS 4, tokens in the CSS file |
+| Parts | shadcn/ui, icons from lucide-react |
+| Data on the server | Server Components with `'use cache'` and tags |
+| Data in the browser | TanStack Query in own hooks, only where the page changes after loading |
+| Forms | react-hook-form with zod |
+| Movement | CSS. `motion` for what CSS cannot do |
+| Pictures, fonts | `next/image`, `next/font` |
+
+```text
+frontend/
+├── public/                      # files with a fixed address
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx, page.tsx, globals.css
+│   │   ├── error.tsx, not-found.tsx, global-error.tsx
+│   │   ├── sitemap.ts, robots.ts, manifest.ts, icon.png
+│   │   ├── tours/
+│   │   │   ├── page.tsx, loading.tsx
+│   │   │   └── [slug]/page.tsx, opengraph-image.tsx
+│   │   └── api/revalidate/route.ts
+│   ├── components/
+│   │   ├── ui/                  # shadcn parts
+│   │   ├── layout/              # navbar, footer
+│   │   └── sections/            # hero, faq: one per section key of the CMS
+│   ├── features/
+│   │   └── bookings/            # components, hooks, api.ts, schema.ts
+│   ├── lib/                     # cms.ts, seo.ts, json-ld.tsx, env.ts, dates.ts, money.ts
+│   └── proxy.ts                 # redirects and real 404s. Before Next.js 16: middleware.ts
+├── next.config.ts, tsconfig.json
+└── package.json
+```
+
+- `page.tsx` is short: read data, put sections together. `(group)` folders sort pages without changing the address.
+- `lib/cms.ts` is the only file that reads the API on the server.
+- Remote pictures: **one exact host and one folder** in `images.remotePatterns`. Never `**`: then our server resizes pictures for everybody.
+- `proxy.ts` sends visitors on. It is not the lock: permission is checked where the data is read.
+- The rest: `frontend.md`, "Next.js App Router", and `seo.md`.
+
+## 5. React with Vite
+
+| Area | Tool |
+|---|---|
+| Routes | React Router, each route loaded when needed |
+| Look | Tailwind CSS 4, shadcn/ui |
+| **Data of the server** | **TanStack Query, for every call** |
+| Requests | One client file, `lib/api.ts` (`frontend.md`, "The client"). An old project keeps its axios instance |
+| State of the app | `useState`, then context. Zustand when far places share it |
+| Forms | react-hook-form with zod |
+| Tables, charts | TanStack Table, Recharts |
+| Tests | Vitest, React Testing Library, MSW for a made-up API |
+
+```text
+cms/
+├── src/
+│   ├── main.tsx                 # providers, router
+│   ├── routes.tsx               # all addresses, lazy
+│   ├── layouts/                 # frame with sidebar, login
+│   ├── pages/                   # one per route, thin
+│   ├── components/
+│   │   ├── ui/                  # shadcn parts
+│   │   └── shared/              # data table, form field, confirm, empty, error, picture field
+│   ├── features/
+│   │   └── bookings/
+│   │       ├── api.ts           # plain functions that call the API
+│   │       ├── hooks.ts         # useBookings, useCreateBooking
+│   │       ├── schema.ts        # zod
+│   │       └── components/
+│   ├── lib/                     # api.ts, query-client.ts, query-keys.ts, dates.ts, money.ts
+│   └── index.css                # Tailwind and tokens
+├── nginx.conf                   # release.md, "Docker"
+├── vite.config.ts, tsconfig.json
+└── package.json
+```
+
+- Component -> hook -> function -> client -> API. No `fetch` in a component or an effect.
+- Filters, search and page live in the address. Data of the server never goes into `useState` or a store.
+- `vite.config.ts` stops the build when `VITE_API_URL` is missing.
+- For a prototype the made-up data sits in MSW or in `api.ts`. Then screens and hooks stay when the real API comes. Remove it before launch.
+- The rest: `frontend.md` and `cms.md`.
+
+## 6. Node.js: scripts, workers, small services
+
+| Area | Tool |
+|---|---|
+| Run | Node runs TypeScript files directly (types are only removed, not checked: `tsc --noEmit` does that). `tsx` for decorators and enums |
+| Small API | Fastify or Express |
+| Input, settings | zod, `node --env-file=.env` |
+| Requests | `fetch` with `AbortSignal.timeout` |
+| Jobs | `croner` or cron of the server. A queue in PostgreSQL first, BullMQ with Redis later (`backend.md`, "Which queue") |
+| Logs | pino |
+
+```text
+service/
+├── src/
+│   ├── index.ts                 # start and stop
+│   ├── app.ts                   # routes, middleware
+│   ├── config.ts                # checked settings
+│   ├── routes/                  # address -> check input -> service -> answer
+│   ├── services/                # rules. Knows no request and no response
+│   ├── db/                      # queries
+│   ├── clients/                 # other services
+│   └── jobs/
+├── scripts/                     # one-off, each with a comment on top: what, how to run, safe to repeat?
+├── test/
+└── package.json
+```
+
+- ES modules: `"type": "module"`.
+- One error handler. A failed request does not end the process. An error outside of any request is logged and ends it with code 1.
+- On SIGTERM: take nothing new, finish, close the database, leave.
+- A script that changes data has `--dry-run` as its default, prints what it would do, can run twice, and refuses a database that is not local.
+- Large files as a stream, not into memory. Nothing long and blocking in a request.
+- Paths from user input: `path.resolve`, then check that it still starts with the allowed folder.
+- Webhooks: `backend.md`, "Receiving a webhook".
+
+## 7. Python
+
+| Area | Tool |
+|---|---|
+| Version | 3.12 or newer |
+| Environment and packages | `uv` with `pyproject.toml` and `uv.lock`. `venv` with `requirements.txt` where a project has it |
+| Lint and format | Ruff for both |
+| Types | Hints on all functions, checked with mypy or pyright |
+| API | FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Data | pandas or polars |
+| Requests | httpx with a timeout |
+| Scraping | BeautifulSoup, Playwright |
+| Tests | pytest |
+
+```text
+app/                                learning/
+├── pyproject.toml, uv.lock         ├── basics/  data/  api/  ai/
+├── src/app/                        ├── notebooks/
+│   ├── main.py                     ├── notes.md        # what I learned, in simple words
+│   ├── core/       # settings      └── pyproject.toml
+│   ├── routers/
+│   ├── schemas/    # Pydantic
+│   ├── services/
+│   └── models/     # and session
+├── migrations/     # Alembic
+└── tests/
+```
+
+```bash
+uv init && uv add httpx && uv run main.py        # makes .venv by itself
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt     # without uv
+```
+
+- Never install into the Python of the system.
+- Files with `encoding='utf-8'`, or Devanagari text breaks on some machines. Paths with `pathlib`.
+- SQL with parameters, never with f-strings. `if __name__ == '__main__':` in scripts.
+- Settings through Pydantic settings. Times with a zone: `datetime.now(timezone.utc)`.
+- When the owner is learning: explain each new idea with a small example that runs, and a line in `notes.md`.
+
+## 8. Mistakes that have happened
+
+| Mistake | Instead |
+|---|---|
+| Code for an older version of the library | Read `package.json` first, then the docs of that version |
+| `docs/` in `.gitignore` also hid a page folder of the site named `docs` | A slash in front: `/docs/` |
+| The registry was copied into the CMS and the site, and one copy was changed | `packages/shared` |
+| A default with `??` for an env value that was `""` | The "or" operator, which also replaces an empty text |
+| Two lockfiles, and the server installed other versions | One package manager |
+| Works on a Mac, "module not found" on the server: `Button.tsx` and `./button` | kebab-case for files, and `forceConsistentCasingInFileNames` |
+| `utils.ts` with 900 lines | A file per subject |
+| A folder for each layer (`controllers/`, `services/`) in a large app | A folder for each feature |
+
+## 9. Done means
+
+- [ ] Structure and names follow the project, then this file
+- [ ] A new project's stack has the owner's yes
+- [ ] Types, lint and format pass without warnings, and no rule was switched off to get there
+- [ ] No import across apps, from the inside of another feature, or in a circle
+- [ ] New env values are in `.env.example`, in the check at the start, and in `overview.md`
+- [ ] `git status --ignored --short` hides no source file
+- [ ] One lockfile changed, only for packages the task needed

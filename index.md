@@ -18,6 +18,16 @@ working. They are instructions, not background reading.
 3. Do the work the way `workflow.md` says.
 4. Before you finish, go through the **Done means** list of each file you used. Report what you could not tick.
 
+**How to read the big files** (`backend.md`, `frontend.md`, `cms.md`, `security.md`, `release.md`, `seo.md`). They hold every detail, so nothing
+has to be thought of twice. They are too long for one read, so:
+
+1. Read the top with **Find it fast**.
+2. Read every section it names for your work, **whole**. A list touches paging, N+1, indexes, the list screen and permissions, so that is
+   five sections, not one. For a whole new project, read the file in parts from start to end.
+3. Always read its **Mistakes that have happened** and **Done means**, near the end.
+4. Find a section with `grep -n '^##' docs/backend.md`, and read from that line on. Copy the code there: it was tested. Do not write
+   your own version from memory.
+
 At the start of a session, also read `overview.md` and `lessons.md`, and `progress.md` when the task continues earlier work.
 If `overview.md` says `status: template`, do `setup.md` first, then the owner's prompt.
 
@@ -27,26 +37,26 @@ When you start a subagent, name the files from section 2 that it must read. It m
 
 | The prompt touches | Read | Priority |
 |---|---|---|
-| **Backend:** tables, migrations, endpoints, payloads, Swagger | `backend.md` | 1 |
-| **Frontend:** any page, component, dashboard or styling | `frontend.md` | 1 |
+| **Backend:** tables, queries, lists and paging, endpoints, payloads, errors, Swagger, jobs, email, payments, logs | `backend.md` | 1 |
+| **Frontend:** any page, component, data table, form, loading, speed, accessibility, styling | `frontend.md` | 1 |
 | **CMS or admin panel**, content that staff edit, picture uploads and the image editor | `cms.md` | 1 |
 | A feature through all layers | All three above | 1 |
-| Login, roles, user input, uploads, payments, secrets, personal data | `security.md` | 1 |
+| Login, roles, user input, uploads, payments, secrets, personal data, AI features | `security.md` | 1 |
 | Building or changing anything | `workflow.md` | 1 |
 | A public website page, SEO, redirects, sitemap, AI answers | `seo.md` | 2 |
-| A new project, folder structure, naming, choice of stack | `language.md`: Shared Standards and that stack's section | 2 |
+| A new project, folder structure, naming, choice of stack | `language.md`: Shared standards and that stack's section | 2 |
 | A bug, crash or wrong behaviour | `debugging.md` | 2 |
 | A UX question, a flow that feels wrong, a new kind of screen | `laws-of-ux.md`: At a glance and the checklist | 2 |
-| Audit, review, load test, launch, release, production problem | `release.md` | 2 |
+| Tests, CI, Docker, deploy, backup, monitoring, audit, load test, launch, production problem | `release.md` | 2 |
 | Where things are in the code, or a change of structure | `architecture.md` | 2 |
 | "Why is it like this", or a costly choice | `decision.md` | 2 |
 | `continue`, "what's next", phases, a plan | `progress.md` | 3 |
-| Which skills or plugins to use or install | `skills.md` | 3 |
+| Which skill to call for the work at hand, and what to install | `skills.md`: Which skill for which work | 3 |
 | Setting up or updating this folder | `setup.md` | 3 |
 
 **What the priority means**
 
-- **1: always read when its row matches, in full unless the file says which part, and followed to the letter.** Backend, frontend, CMS and security are the product.
+- **1: always read when its row matches, the sections as above, and followed to the letter.** Backend, frontend, CMS and security are the product.
 - **2: read when its row matches.** Only the part you need is enough.
 - **3: housekeeping.** Read it when needed, update it at the end in a minute, and never let it take time from priority 1 work.
 

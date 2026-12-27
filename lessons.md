@@ -30,6 +30,7 @@ programming knowledge.
 - If a lesson conflicts with a newer instruction from the owner, the newer one wins. Update the lesson.
 - If existing code breaks a new rule, new code and any line you change follow the rule at once. The rest goes in **Next**
   in `progress.md`, unless the owner says to fix it now.
+- A rule that was broken twice becomes a lint rule, a test or a hook where that is possible. Then the text here can go.
 - Never write secrets or personal data here.
 
 ## Format
@@ -47,7 +48,7 @@ programming knowledge.
 ```markdown
 ## L-003: Staff see local time, the database stores UTC
 
-**Rule:** Convert booking times to Asia/Kathmandu in the UI only. Never in queries or the API.
+**Rule:** Store and send times in UTC. Show them in Asia/Kathmandu. A filter by day uses the start and end of that day in Asia/Kathmandu.
 **Why:** A report showed bookings on the wrong day. The owner flagged it twice.
 **Applies when:** Any code displays or filters by date.
 ```

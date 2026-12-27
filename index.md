@@ -29,7 +29,7 @@ When you start a subagent, name the files from section 2 that it must read. It d
 |---|---|---|
 | **Backend:** tables, migrations, endpoints, payloads, Swagger | `backend.md` | 1 |
 | **Frontend:** any page, component, dashboard or styling | `frontend.md` | 1 |
-| **CMS or admin panel**, or content that staff edit | `cms.md` | 1 |
+| **CMS or admin panel**, content that staff edit, picture uploads and the image editor | `cms.md` | 1 |
 | A feature through all layers | All three above | 1 |
 | Login, roles, user input, uploads, payments, secrets, personal data | `security.md` | 1 |
 | Building or changing anything | `workflow.md` | 1 |

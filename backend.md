@@ -221,6 +221,9 @@ An entity never leaves the service. A request body never goes straight into `sav
 
 ### 4.3 Files
 
+**A new project with a CMS** uploads first and then sends plain JSON (`cms.md` sections 5.3 and 14.5). The rules below are for forms that send
+the file together with the text.
+
 - A request with files is `multipart/form-data`, where every value is text. Send objects and arrays as one JSON string and parse
   them in the DTO. Turn booleans from text explicitly: automatic conversion makes `"false"` become `true`.
 - Each file has a partner field for its address: `coverImage` (the file) and `coverImageUrl`. A new file wins, then the URL.

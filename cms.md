@@ -167,7 +167,7 @@ A project that already sends files with the form keeps doing so (`backend.md` se
 |---|---|
 | Picture | The `Picture` value. `null` when removed |
 | Text that was emptied | `""` or `null`. Never drop it, or staff can never clear a field |
-| Items | The full list in order. **Leave it out** when the section has no items, or an empty list wipes them |
+| Items | The full list in order. Send `[]` when staff removed them all. Leave it out only when the registry gives the section no `items` |
 | Unchanged since loading | `updatedAt` of the version that was opened (section 9) |
 | Open tabs, previews | Nothing |
 
@@ -596,7 +596,7 @@ export function CmsImage({ picture, preset, sizes, eager }: {
   picture: Picture; preset: keyof typeof IMAGE_PRESETS; sizes: string; eager?: boolean }) {
   const { width, height } = IMAGE_PRESETS[preset] as { width: number; height?: number };
   return (
-    <span style={{ position: 'relative', display: 'block', overflow: 'hidden', aspectRatio: height && `${width} / ${height}` }}>
+    <span style={{ position: 'relative', display: 'block', overflow: 'hidden', ...(height ? { aspectRatio: `${width} / ${height}` } : { height: '100%' }) }}>
       <Image src={picture.src} alt={picture.alt} fill sizes={sizes} loading={eager ? 'eager' : 'lazy'}
         style={{
           objectFit: height ? 'cover' : 'contain',
@@ -611,7 +611,7 @@ export function CmsImage({ picture, preset, sizes, eager }: {
 
 - Blur leaves a soft edge. `scale` hides it, and `overflow: hidden` stops the page from scrolling sideways. Test at 1920 px with blur.
 - Opacity shows the ground behind the picture, so the section sets that colour. That is how a hero gets darker.
-- A picture without a preset height needs a parent with its own height.
+- A picture without a preset height (a logo) fills its parent, so give that parent a height.
 - A slideshow that fades with `opacity` puts the fade on a wrapper, or it overwrites the staff's setting.
 
 ### 14.8 Code: `lib/pixels.ts`

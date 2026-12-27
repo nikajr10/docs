@@ -31,7 +31,7 @@ git clone --depth 1 https://github.com/nikajr10/docs.git docs && rm -rf docs/.gi
 2. **Branch:** follow `index.md` section 3.
 3. **Make every tool load the rules.** In the project root, using this folder's real name:
 
-   `CLAUDE.md` (these lines load the files into every session, also for subagents):
+   `CLAUDE.md` (these lines load the files into every session, and for most subagents):
 
    ```markdown
    @docs/index.md

@@ -33,7 +33,7 @@ what was not checked. Severity: Critical, High, Medium, Low.
 
 ## 2. Load and worst case
 
-Local or staging only, with made-up data, in a temporary folder that you remove at the end.
+Local only, or on staging when the owner names it, with made-up data, in a temporary folder that you remove at the end.
 
 - **Every role does every main job** from start to end. Screen, API and database agree.
 - **Bad input:** empty, null, wrong type, very long, unicode and Nepali text, negative, zero, huge numbers, leap days, time zones, broken

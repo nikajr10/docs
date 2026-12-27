@@ -16,9 +16,9 @@ and `security.md` has the login and permission rules.
 Do these in order. Do not write a controller before steps 1 to 3 are written down.
 
 1. **Tables.** Write the table sheet (section 2.1) in `architecture.md`.
-2. **Migration.** Generate it, read it, run it up, down and up again on a local database.
+2. **Entity and migration.** Write the entity, generate the migration from it, read it, run it up, down and up again on a local database.
 3. **Contract.** List the endpoints with their request and response payloads (section 3.1).
-4. **Code.** Entity, DTOs, service, controller.
+4. **Code.** DTOs, service, controller.
 5. **Swagger.** Every endpoint documented, in ascending order (section 5).
 6. **Prove it.** Call every endpoint. The Swagger test (section 5.4) passes.
 
@@ -62,7 +62,7 @@ One row per confirmed or pending booking.
 | Column | Type | When |
 |---|---|---|
 | `id` | `uuid` primary key | Always |
-| `created_at`, `updated_at` | `timestamptz NOT NULL DEFAULT now()` | Always |
+| `created_at`, `updated_at` | `timestamptz(3) NOT NULL DEFAULT now()`. Milliseconds, as in JavaScript, so that a value sent back still matches | Always |
 | `deleted_at` | `timestamptz NULL` | People can delete it and may want it back |
 | `is_active` | `boolean NOT NULL` | It can be published or hidden |
 | `display_order` | `integer NOT NULL DEFAULT 0` | Staff choose the order |
@@ -197,7 +197,7 @@ An existing project keeps the shape it has. Never mix two shapes in one project.
 | Class | Holds | Never holds |
 |---|---|---|
 | `CreateTourDto` | What the client may set | `id`, dates, `createdBy`, role, totals, status it may not choose |
-| `UpdateTourDto` | `PartialType(CreateTourDto)` | Fields that cannot change after creation |
+| `UpdateTourDto` | `PartialType(CreateTourDto, { skipNullProperties: false })`, plus `updatedAt` where two people may edit: it is compared, never written | Fields that cannot change after creation |
 | `TourQueryDto` | Page, limit, search, filters | |
 | `TourResponseDto` | What a staff screen shows | Password hash, tokens, internal notes |
 | `TourCardDto` | What a public list shows | Long text and fields the card does not draw |
@@ -215,7 +215,8 @@ An entity never leaves the service. A request body never goes straight into `sav
 - **Dates** travel as ISO 8601 in UTC (`2027-03-01T09:30:00Z`). A plain day is `2027-03-01`.
 - **Money** travels as a string or in minor units, with its currency. Postgres `numeric` arrives in Node as a string: convert it in
   one place.
-- **In a PATCH**, a missing field means "leave it", and `null` means "clear it". Say in the docs which fields can be cleared.
+- **In a PATCH**, a missing field means "leave it", and `null` means "clear it". Only optional fields can be cleared. `null` in
+  a required one is a 400, which is what `skipNullProperties: false` does. Without it, `null` reaches the database and gives a 500.
 - **Child lists** are replaced as a whole when sent, in one transaction, and untouched when missing.
 - **Retries are safe** for payments, orders and bookings: accept an `Idempotency-Key` header and return the first result again.
 
@@ -266,7 +267,8 @@ An endpoint that is not in Swagger is not finished. The docs come from the code,
 ### 5.1 Setup
 
 ```ts
-if (config.get('SWAGGER_ENABLED')) { // on locally and in staging, off in production unless it is behind a login
+if (config.get('SWAGGER_ENABLED') === true) { // Joi.boolean().default(false) in the env schema, or the text "false" counts as on
+  // on locally and in staging, off in production unless it is behind a login
   const document = SwaggerModule.createDocument(
     app,
     new DocumentBuilder().setTitle('Project API').setVersion('1.0').addBearerAuth().build(),

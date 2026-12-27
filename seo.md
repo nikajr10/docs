@@ -45,7 +45,7 @@ because the noindex is never read.
 **Where the values come from**, in one function that every page uses:
 
 ```text
-Title, description   the SEO record -> the record's own title and intro -> the site's name
+Title, description   the SEO record -> the record's own title and intro
 Share picture        the SEO record -> the record's top picture         -> the site's share picture
 Canonical            the SEO record -> the page's own address
 ```
@@ -78,7 +78,7 @@ field in a new project: Google ignores them.
 
 - They run before the page renders, so the visitor gets the exact status.
 - Refuse on save: no destination, the page itself, a circle, and anything that is not a site path or `http(s)`.
-- Changing a slug offers a 301 from the old address. Replacing an old website needs a list of its old addresses, each with a 301.
+- Changing a slug adds a 301 from the old address by itself, whatever the person's role. Replacing an old website needs a list of its old addresses, each with a 301.
 
 ## 5. Structured data
 
@@ -124,7 +124,8 @@ Targets: LCP under 2.5 s, CLS under 0.1, INP under 200 ms, on a phone.
 Check the **public HTML**, not the code:
 
 - [ ] Title, description, canonical, robots and share tags on one page of each type
-- [ ] JSON-LD passes Google's Rich Results Test
+- [ ] JSON-LD is valid in the Schema Markup Validator (validator.schema.org). Google's Rich Results Test knows only some types. Never invent
+      a price or rating to pass it
 - [ ] A hidden, noindex or redirected page is not in `sitemap.xml`
 - [ ] Each redirect returns its exact status
 - [ ] Lighthouse on a production build: SEO 100, and speed on a simulated phone

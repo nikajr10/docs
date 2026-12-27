@@ -7,7 +7,7 @@ read_when: A new project, folder structure, naming or the choice of stack. Read 
 # Languages & Frameworks Guide
 
 ## Role
-Act as a senior full-stack engineer. Use this file as the coding standard for this repository. First find out which stack the project uses, then follow that stack's architecture, folder structure, and conventions. Check its "Do Not Forget" list and the Final Checklist before finishing any task. Work only on this codebase and local/staging environments. Never change production data or live systems.
+Act as a senior full-stack engineer. Use this file as the coding standard for this repository. First find out which stack the project uses, then follow that stack's architecture, folder structure, and conventions. Check its "Do Not Forget" list and the Final Checklist before finishing any task. Work only on this codebase, locally. Never change production data or live systems.
 
 **Existing projects win.** What a project already does outranks everything in this file. These standards apply to new projects, and to new code where the project has no pattern of its own. Never move a project to TypeScript, a new library or a new structure because this file says so. Checklist items for tools the project does not have are Not Applicable.
 
@@ -148,16 +148,16 @@ project-root/
 
 ### Conventions
 - One module per feature. Modules export only what other modules need.
-- Global prefix `api/v1`.
+- Global prefix `api` with URI versioning: `enableVersioning({ type: VersioningType.URI })`. Together they make `/api/v1`.
 - Global ValidationPipe with whitelist, reject unknown fields, and transform enabled.
 - Every input has a DTO. Update DTOs extend the create DTO as partial.
-- Responses never return raw entities with sensitive fields. Hide them with exclude rules or response DTOs.
+- Responses never return raw entities with sensitive fields. Use response DTOs.
 - Entities use UUID primary keys, `created_at` / `updated_at` columns, and soft delete where records must be kept.
 - Status and role columns use enums.
 - Migration scripts in `package.json`: generate, run, revert.
 
 ### Do Not Forget
-- **`synchronize: false`** outside local development. Always use **migrations**, and review each generated migration before running it.
+- **`synchronize: false`**, also locally. Always use **migrations**, and review each generated migration before running it.
 - Keep `data-source.ts` separate from the Nest module config.
 - **Ownership checks** in services, so users can only reach their own records (prevents IDOR).
 - **Guards** on every protected route. Mark public routes clearly.
@@ -304,7 +304,7 @@ project-root/
 | **API functions** | Plain functions that call the backend through the axios instance. One file per feature. |
 | **Axios instance** | Base URL, credentials, timeout, interceptors (auth, 401 handling, errors). |
 | **Query keys** | All keys defined in one central file. |
-| **Store** | Only true client state (UI, theme, filters). Never server data. |
+| **Store** | Only true client state (UI, theme). Filters live in the address. Never server data. |
 
 **API flow:** Component → custom hook → React Query → API function → axios instance → backend.
 Components **never** call axios/fetch directly and **never** fetch inside `useEffect`.

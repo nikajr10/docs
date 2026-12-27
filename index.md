@@ -21,7 +21,7 @@ working. They are instructions, not background reading.
 At the start of a session, also read `overview.md` and `lessons.md`, and `progress.md` when the task continues earlier work.
 If `overview.md` says `status: template`, do `setup.md` first, then the owner's prompt.
 
-When you start a subagent, name the files from section 2 that it must read. It does not see this page by itself.
+When you start a subagent, name the files from section 2 that it must read. It may not see this page.
 
 ## 2. Which file for which work
 
@@ -46,7 +46,7 @@ When you start a subagent, name the files from section 2 that it must read. It d
 
 **What the priority means**
 
-- **1: always read when its row matches, in full, and followed to the letter.** Backend, frontend, CMS and security are the product.
+- **1: always read when its row matches, in full unless the file says which part, and followed to the letter.** Backend, frontend, CMS and security are the product.
 - **2: read when its row matches.** Only the part you need is enough.
 - **3: housekeeping.** Read it when needed, update it at the end in a minute, and never let it take time from priority 1 work.
 
